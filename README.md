@@ -49,3 +49,7 @@ The instance must allow cross-origin requests, which Lemmy does by default.
 - Logins are stored in the browser's `localStorage`, one per instance, and each is sent only to its own instance.
 - Moderation, registration and profile editing are left to the instance's own site.
 - Fonts (Literata, IM Fell English, Source Serif, Bitter, Libre Franklin, Atkinson Hyperlegible, IBM Plex Mono, Courier Prime) are bundled under the SIL Open Font License; nothing loads from a font CDN.
+
+## License
+
+[MIT](LICENSE). The bundled fonts keep their own SIL Open Font License.
