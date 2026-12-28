@@ -48,11 +48,11 @@ import { Vote } from './vote';
           }
         </a>
       }
-      <div class="col-start-1 -ml-2 flex flex-wrap items-center gap-x-2 max-sm:col-span-2 sm:self-start">
-        <app-vote [score]="v.counts.score" [mine]="v.my_vote" (vote)="desk.votePost(v, $event, show)" />
+      <div class="col-start-1 -ml-2 flex flex-wrap items-center max-sm:col-span-2 sm:gap-x-2 sm:self-start">
+        <app-vote [split]="true" [counts]="v.counts" [mine]="v.my_vote" (vote)="desk.votePost(v, $event, show)" />
         <a class="tool" [routerLink]="link()"><app-icon name="comment" />{{ v.counts.comments | count }}<span class="max-sm:sr-only">{{ v.counts.comments === 1 ? 'comment' : 'comments' }}</span></a>
         <button type="button" class="tool" [attr.aria-pressed]="v.saved" (click)="desk.savePost(v, show)">
-          <app-icon name="bookmark" [solid]="v.saved" />{{ v.saved ? 'Saved' : 'Save' }}
+          <app-icon name="bookmark" [solid]="v.saved" /><span class="max-sm:sr-only">{{ v.saved ? 'Saved' : 'Save' }}</span>
         </button>
       </div>
     </article>

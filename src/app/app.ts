@@ -23,13 +23,15 @@ import { TypePicker } from './ui/type-picker';
           <app-icon name="page" /><span class="truncate" [class.sr-only]="atHome()">{{ name() }}</span>
         </a>
         <div class="-mr-2 flex shrink-0 items-center">
-          @for (l of links(); track l.label) {
-            <a class="tool aria-[current]:text-ink aria-[current]:underline aria-[current]:decoration-2 aria-[current]:underline-offset-6" [routerLink]="l.to" routerLinkActive ariaCurrentWhenActive="page">
-              <app-icon [name]="l.icon" /><span [class.max-sm:sr-only]="l.quiet">{{ l.label }}</span>@if (l.badge) {<b class="text-oxblood">{{ l.badge }}<span class="sr-only"> unread</span></b>}
-            </a>
-          }
+          <div class="dock">
+            @for (l of links(); track l.label) {
+              <a class="tool aria-[current]:text-ink aria-[current]:underline aria-[current]:decoration-2 aria-[current]:underline-offset-6" [routerLink]="l.to" routerLinkActive ariaCurrentWhenActive="page">
+                <app-icon [name]="l.icon" /><span class="max-w-full truncate md:max-w-28 lg:max-w-48">{{ l.label }}</span>@if (l.badge) {<b class="text-oxblood">{{ l.badge }}<span class="sr-only"> unread</span></b>}
+              </a>
+            }
+          </div>
           <button type="button" class="tool" popovertarget="style">
-            <app-icon name="palette" /><span class="max-sm:sr-only">Style</span>
+            <app-icon name="palette" /><span class="max-md:sr-only">Style</span>
           </button>
         </div>
       </nav>
@@ -52,13 +54,13 @@ import { TypePicker } from './ui/type-picker';
       <router-outlet />
     </main>
 
-    <footer class="mx-auto w-full max-w-5xl px-4 pb-8 sm:px-8">
+    <footer class="mx-auto w-full max-w-5xl px-4 pb-8 max-md:pb-[calc(var(--dock)+1.5rem)] sm:px-8">
       <p class="meta border-t border-rule pt-3 text-center italic">
         Reading {{ session.instance() }}@if (session.site(); as s) {, Lemmy {{ s.version }}}.
       </p>
     </footer>
 
-    <div class="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4" role="status" aria-live="polite">
+    <div class="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4 max-md:bottom-[calc(var(--dock)+1rem)]" role="status" aria-live="polite">
       @if (desk.slip(); as s) {
         <p class="card pointer-events-auto flex max-w-md items-center gap-3 py-2" [class.border-oxblood]="s.bad">
           <span>{{ s.text }}</span>
@@ -101,13 +103,13 @@ export class App {
     const s = this.session;
     const me = s.me()?.local_user_view.person;
     return [
-      { label: 'Communities', icon: 'people' as const, to: s.to('communities'), quiet: true, badge: 0 },
-      { label: 'Search', icon: 'search' as const, to: s.to('search'), quiet: true, badge: 0 },
-      ...(s.loggedIn() ? [{ label: 'Inbox', icon: 'envelope' as const, to: s.to('inbox'), quiet: true, badge: s.unreadTotal() }] : []),
-      { label: 'Settings', icon: 'gear' as const, to: s.to('settings'), quiet: true, badge: 0 },
+      { label: 'Communities', icon: 'people' as const, to: s.to('communities'), badge: 0 },
+      { label: 'Search', icon: 'search' as const, to: s.to('search'), badge: 0 },
+      ...(s.loggedIn() ? [{ label: 'Inbox', icon: 'envelope' as const, to: s.to('inbox'), badge: s.unreadTotal() }] : []),
+      { label: 'Settings', icon: 'gear' as const, to: s.to('settings'), badge: 0 },
       me
-        ? { label: me.display_name || me.name, icon: 'person' as const, to: s.to('u', me.name), quiet: true, badge: 0 }
-        : { label: 'Log in', icon: 'person' as const, to: s.to('login'), quiet: true, badge: 0 },
+        ? { label: me.display_name || me.name, icon: 'person' as const, to: s.to('u', me.name), badge: 0 }
+        : { label: 'Log in', icon: 'person' as const, to: s.to('login'), badge: 0 },
     ];
   });
 

@@ -36,7 +36,7 @@ let serial = 0;
     }
     @if (uploading()) { <p class="meta mt-1" role="status">Adding your picture…</p> }
     @if (action()) {
-      <div class="mt-3 flex gap-3">
+      <div class="mt-3 flex flex-wrap gap-3">
         <button type="button" class="btn btn-ink" [disabled]="busy() || !text().trim()" (click)="submit()">{{ busy() ? 'Sending…' : action() }}</button>
         @if (cancellable()) { <button type="button" class="btn" [disabled]="busy()" (click)="cancel.emit()">Cancel</button> }
       </div>

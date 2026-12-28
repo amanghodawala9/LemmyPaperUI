@@ -50,11 +50,11 @@ import { Vote } from './vote';
           <app-markdown class="max-w-[68ch]" [source]="v.comment.content" />
         }
         <div class="-ml-2 flex flex-wrap items-center">
-          <app-vote [score]="v.counts.score" [mine]="v.my_vote" (vote)="desk.voteComment(v, $event, show)" />
+          <app-vote [counts]="v.counts" [mine]="v.my_vote" (vote)="desk.voteComment(v, $event, show)" />
           @if (!v.post.locked) {
             <button type="button" class="tool" [attr.aria-expanded]="replying()" (click)="startReply()"><app-icon name="reply" />Reply</button>
           }
-          <button type="button" class="tool" [attr.aria-pressed]="v.saved" (click)="desk.saveComment(v, show)">{{ v.saved ? 'Saved' : 'Save' }}</button>
+          <button type="button" class="tool" [class.max-sm:hidden]="!more() && !v.saved" [attr.aria-pressed]="v.saved" (click)="desk.saveComment(v, show)">{{ v.saved ? 'Saved' : 'Save' }}</button>
           @if (more()) {
             <a class="tool" [routerLink]="session.to('post', v.post.id)" [queryParams]="{ comment: v.comment.id }">Permalink</a>
             @if (mine()) {
@@ -74,12 +74,12 @@ import { Vote } from './vote';
 
     @if (open() && node(); as n) {
       @if (n.children.length || n.missing) {
-        <div class="mt-1 space-y-3 border-l border-rule pl-3 sm:pl-5" [class.ml-1]="depth() < 6" [class.max-sm:border-l-0]="depth() > 5" [class.max-sm:pl-0]="depth() > 5">
+        <div class="mt-1 space-y-3 border-l border-rule pl-2 sm:pl-5" [class.ml-1]="depth() < 6" [class.max-sm:border-l-0]="depth() > 5" [class.max-sm:pl-0]="depth() > 5">
           @for (child of n.children; track child.view.comment.id) {
             <app-comment [node]="child" [depth]="depth() + 1" [focus]="focus()" (changed)="changed.emit($event)" (added)="added.emit($event)" (unfold)="unfold.emit($event)" />
           }
           @if (n.missing) {
-            <button type="button" class="tool italic" [disabled]="loading()" (click)="loading.set(true); unfold.emit(v.comment.id)">
+            <button type="button" class="tool text-left whitespace-normal italic" [disabled]="loading()" (click)="loading.set(true); unfold.emit(v.comment.id)">
               @if (loading()) { Fetching… } @else { Read on: {{ n.missing | plural: 'more reply' : 'more replies' }} }
             </button>
           }

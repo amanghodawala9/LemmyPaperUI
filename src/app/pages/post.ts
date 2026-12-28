@@ -72,7 +72,7 @@ import { Vote } from '../ui/vote';
             @if (v.post.body) { <app-markdown class="mt-6 text-[1.06rem]" [source]="v.post.body" [opening]="true" /> }
 
             <div class="mt-4 border-t border-rule pt-1"><div class="-ml-2 flex flex-wrap items-center gap-x-1">
-              <app-vote [score]="v.counts.score" [mine]="v.my_vote" (vote)="desk.votePost(v, $event, show)" />
+              <app-vote [split]="true" [counts]="v.counts" [mine]="v.my_vote" (vote)="desk.votePost(v, $event, show)" />
               <button type="button" class="tool" [attr.aria-pressed]="v.saved" (click)="desk.savePost(v, show)"><app-icon name="bookmark" [solid]="v.saved" />{{ v.saved ? 'Saved' : 'Save' }}</button>
               <button type="button" class="tool" (click)="copyLink()"><app-icon name="link" />Copy link</button>
               <a class="tool" [href]="source()" target="_blank" rel="noopener noreferrer">Original</a>
@@ -84,7 +84,7 @@ import { Vote } from '../ui/vote';
               }
             </div></div>
             @if (detail.value()?.cross_posts?.length) {
-              <p class="meta mt-2"><i>Also printed in</i>
+              <p class="meta mt-2"><i>Also printed in</i>&ngsp;
                 @for (x of detail.value()!.cross_posts; track x.post.id) { <a class="link" [routerLink]="session.to('post', x.post.id)">{{ x.community.name }}</a> ({{ x.counts.comments | plural: 'comment' }}){{ $last ? '' : ', ' }} }
               </p>
             }

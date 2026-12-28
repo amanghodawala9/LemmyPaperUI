@@ -41,7 +41,7 @@ import { PostItem } from '../ui/post-item';
           }
         }
       </header>
-      <nav class="flex gap-5 border-b border-rule pt-2" aria-label="Sections">
+      <nav class="flex flex-wrap gap-x-5 border-b border-rule pt-2" aria-label="Sections">
         @for (t of tabs(); track t[0]) {
           <a class="tab" [routerLink]="[]" [queryParams]="{ show: t[0], n: null }" [attr.aria-current]="t[0] === tab() ? 'true' : null">{{ t[1] }}</a>
         }

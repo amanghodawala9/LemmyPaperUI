@@ -11,13 +11,13 @@ import { CountPipe, PluralPipe, Seal } from './bits';
   selector: 'app-community-row',
   imports: [RouterLink, Seal, CountPipe, PluralPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex items-start gap-4 border-b border-rule py-4' },
+  host: { class: 'flex items-start gap-3 border-b border-rule py-4 sm:gap-4' },
   template: `
     @let v = view();
     <app-seal [image]="v.community.icon" [name]="v.community.name" />
     <div class="min-w-0 flex-1">
       <a data-entry class="text-[1.1rem] leading-snug font-semibold hover:underline" [routerLink]="session.to('c', name())">{{ v.community.title }}</a>
-      <p class="meta">{{ name() }} · {{ v.counts.subscribers | plural: 'subscriber' }} · {{ v.counts.users_active_month | count }} active this month</p>
+      <p class="meta">{{ name() }} · {{ v.counts.subscribers | plural: 'subscriber' }}<span class="max-sm:hidden"> · {{ v.counts.users_active_month | count }} active this month</span></p>
       @if (about()) { <p class="mt-1 line-clamp-2 text-[0.92rem] text-pencil">{{ about() }}</p> }
     </div>
     <button type="button" class="btn shrink-0 max-sm:px-3" [attr.aria-pressed]="v.subscribed !== 'NotSubscribed'" [attr.aria-label]="'Subscribe to ' + v.community.title" (click)="desk.follow(v, show)">

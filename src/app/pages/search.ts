@@ -30,7 +30,7 @@ const ORDERS = [['TopAll', 'Top'], ['New', 'Newest'], ['Old', 'Oldest']] as cons
       <button class="btn btn-ink">Search</button>
     </form>
     <div class="mt-4 flex flex-wrap items-center justify-between gap-x-6 border-b border-rule">
-      <nav class="flex flex-wrap gap-x-5" aria-label="What to search">
+      <nav class="flex flex-wrap gap-x-3 max-sm:text-sm sm:gap-x-5" aria-label="What to search">
         @for (k of kinds; track k[0]) {
           <a class="tab" [routerLink]="[]" [queryParams]="{ type: k[0], n: null }" queryParamsHandling="merge" [attr.aria-current]="k[0] === kind()[0] ? 'true' : null">{{ k[1] }}</a>
         }

@@ -23,12 +23,12 @@ import { Pager } from '../ui/pager';
       </app-blank>
     } @else {
       <div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 border-b border-rule">
-        <nav class="flex gap-5" aria-label="Sections">
+        <nav class="flex flex-wrap gap-x-3 sm:gap-x-5" aria-label="Sections">
           @for (t of tabs(); track t.key) {
             <a class="tab" [routerLink]="[]" [queryParams]="{ show: t.key, n: null }" queryParamsHandling="merge" [attr.aria-current]="t.key === tab() ? 'true' : null">{{ t.label }}@if (t.unread) {<b class="ml-1 text-oxblood">{{ t.unread }}<span class="sr-only"> unread</span></b>}</a>
           }
         </nav>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-x-2">
           <label class="tool"><input type="checkbox" class="accent-ink" [checked]="unreadOnly()" (change)="unreadOnly.set(!unreadOnly())" />Unread only</label>
           <button type="button" class="tool" [disabled]="!session.unreadTotal()" (click)="readAll()">Mark all read</button>
         </div>

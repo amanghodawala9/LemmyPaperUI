@@ -16,6 +16,7 @@ export class PluralPipe {
 const full = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeStyle: 'short' });
 @Component({
   selector: 'app-when',
+  host: { class: 'whitespace-nowrap' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<time [attr.datetime]="iso()" [title]="exact()">{{ text() }}</time>`,
 })

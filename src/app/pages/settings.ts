@@ -47,7 +47,7 @@ type Toggle = { key: 'grain' | 'thumbnails' | 'hideNsfw' | 'shortcuts'; title: s
           <h2 class="press text-2xl"><label for="size">Text size</label></h2>
           <div class="mt-2 flex items-center gap-4">
             <span class="text-sm" aria-hidden="true">A</span>
-            <input #size id="size" class="flex-1 accent-ink" type="range" min="14" max="26" step="1" [value]="p().size" (input)="prefs.set('size', +size.value)" />
+            <input #size id="size" class="min-h-11 min-w-0 flex-1 accent-ink" type="range" min="14" max="26" step="1" [value]="p().size" (input)="prefs.set('size', +size.value)" />
             <span class="text-2xl" aria-hidden="true">A</span>
           </div>
           <div class="card mt-4"><app-markdown [source]="sample" /></div>

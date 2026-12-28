@@ -32,7 +32,7 @@ import { CountPipe } from '../ui/bits';
       </header>
     } @else {
       <header class="text-center">
-        <h1 class="press text-[clamp(2.6rem,9vw,5rem)] leading-none">{{ siteName() }}</h1>
+        <h1 class="press text-[clamp(1.8rem,12vw,2.6rem)] sm:text-[clamp(2.6rem,9vw,5rem)] leading-none">{{ siteName() }}</h1>
         @if (session.site()?.site_view?.site?.description; as motto) { <p class="mx-auto mt-3 max-w-xl text-pencil italic">{{ motto }}</p> }
         <hr class="double-rule mt-5" />
         <div class="meta flex flex-wrap justify-between gap-x-6 border-b border-ink py-1.5 text-left">
@@ -47,7 +47,7 @@ import { CountPipe } from '../ui/bits';
       <section [attr.aria-label]="name() ? 'Posts' : 'Front page posts'">
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-rule pt-2">
           @if (!name()) {
-            <nav class="flex gap-5" aria-label="Which posts">
+            <nav class="flex flex-wrap gap-x-3 sm:gap-x-5" aria-label="Which posts">
               @for (l of listings(); track l[0]) {
                 <a class="tab" [routerLink]="[]" [queryParams]="{ type: l[0], page: null, n: null }" queryParamsHandling="merge" [attr.aria-current]="l[0] === listing() ? 'true' : null">{{ l[1] }}</a>
               }
