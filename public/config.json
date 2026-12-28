@@ -1,0 +1,6 @@
+{
+  "title": "",
+  "defaultInstance": "lemmy.world",
+  "lockInstance": false,
+  "suggestedInstances": ["lemmy.world", "lemmy.ml", "sh.itjust.works", "programming.dev", "beehaw.org"]
+}

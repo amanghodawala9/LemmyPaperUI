@@ -1,0 +1,151 @@
+import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Api } from '../core/api';
+import { Desk } from '../core/desk';
+import type { CommentView } from '../core/models';
+import { Session } from '../core/session';
+import { CommentNode, countNodes } from '../core/util';
+import { CommunityLink, PersonLink, PluralPipe, When } from './bits';
+import { Composer } from './composer';
+import { Icon } from './icon';
+import { MarkdownView } from './markdown-view';
+import { Vote } from './vote';
+
+/** One comment and, inside a thread, everything said beneath it. */
+@Component({
+  selector: 'app-comment',
+  imports: [RouterLink, Icon, Vote, When, PersonLink, CommunityLink, PluralPipe, MarkdownView, Composer, forwardRef(() => CommentItem)],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
+  template: `
+    @let v = view();
+    <article [attr.aria-label]="'Comment by ' + v.creator.name" [class]="target() ? 'border-l-3 border-oxblood pl-3' : ''">
+      @if (standalone()) {
+        <p class="meta pt-4">
+          <i>On</i>&ngsp;<a class="link text-ink" [routerLink]="session.to('post', v.post.id)">{{ v.post.name }}</a>&ngsp;<i>in</i>&ngsp;<app-community [community]="v.community" />
+        </p>
+      }
+      <header class="meta flex flex-wrap items-center gap-x-2">
+        @if (!standalone()) {
+          <button type="button" class="tool -ml-2 font-type text-base" [attr.aria-expanded]="open()" [attr.aria-label]="open() ? 'Fold this thread' : 'Unfold this thread'" (click)="open.set(!open())">{{ open() ? '[–]' : '[+]' }}</button>
+        }
+        <app-person class="font-semibold text-ink" [person]="v.creator" />
+        @if (v.creator.id === v.post.creator_id) { <span class="border border-edge px-1 text-xs">author</span> }
+        @if (v.comment.distinguished || v.creator_is_moderator) { <span class="border border-oxblood px-1 text-xs text-oxblood">moderator</span> }
+        @if (v.creator_is_admin) { <span class="border border-oxblood px-1 text-xs text-oxblood">admin</span> }
+        @if (v.creator.bot_account) { <span class="border border-edge px-1 text-xs">bot</span> }
+        <app-when [iso]="v.comment.published" />
+        @if (v.comment.updated) { <i>(edited)</i> }
+        @if (!open() && replies()) { <i>{{ replies() | plural: 'reply' : 'replies' }} folded away</i> }
+      </header>
+
+      @if (open()) {
+        @if (editing()) {
+          <app-composer class="my-2" label="Edit your comment" action="Save changes" [start]="v.comment.content" [busy]="busy()" (send)="edit($event)" (cancel)="editing.set(false)" />
+        } @else if (v.comment.deleted) {
+          <p class="py-1 text-pencil italic">Struck out by its author.</p>
+        } @else if (v.comment.removed) {
+          <p class="py-1 text-pencil italic">Removed by a moderator.</p>
+        } @else {
+          <app-markdown class="max-w-[68ch]" [source]="v.comment.content" />
+        }
+        <div class="-ml-2 flex flex-wrap items-center">
+          <app-vote [score]="v.counts.score" [mine]="v.my_vote" (vote)="desk.voteComment(v, $event, show)" />
+          @if (!v.post.locked) {
+            <button type="button" class="tool" [attr.aria-expanded]="replying()" (click)="startReply()"><app-icon name="reply" />Reply</button>
+          }
+          <button type="button" class="tool" [attr.aria-pressed]="v.saved" (click)="desk.saveComment(v, show)">{{ v.saved ? 'Saved' : 'Save' }}</button>
+          @if (more()) {
+            <a class="tool" [routerLink]="session.to('post', v.post.id)" [queryParams]="{ comment: v.comment.id }">Permalink</a>
+            @if (mine()) {
+              <button type="button" class="tool" (click)="editing.set(true)">Edit</button>
+              <button type="button" class="tool" (click)="erase()">{{ v.comment.deleted ? 'Restore' : 'Delete' }}</button>
+            } @else {
+              <button type="button" class="tool" (click)="desk.report('comment', v.comment.id)">Report</button>
+            }
+          }
+          <button type="button" class="tool" [attr.aria-expanded]="more()" (click)="more.set(!more())">{{ more() ? 'Less' : 'More' }}</button>
+        </div>
+        @if (replying()) {
+          <app-composer class="my-2 max-w-[68ch]" [label]="'Reply to ' + v.creator.name" action="Post reply" [busy]="busy()" (send)="reply($event)" (cancel)="replying.set(false)" />
+        }
+      }
+    </article>
+
+    @if (open() && node(); as n) {
+      @if (n.children.length || n.missing) {
+        <div class="mt-1 space-y-3 border-l border-rule pl-3 sm:pl-5" [class.ml-1]="depth() < 6" [class.max-sm:border-l-0]="depth() > 5" [class.max-sm:pl-0]="depth() > 5">
+          @for (child of n.children; track child.view.comment.id) {
+            <app-comment [node]="child" [depth]="depth() + 1" [focus]="focus()" (changed)="changed.emit($event)" (added)="added.emit($event)" (unfold)="unfold.emit($event)" />
+          }
+          @if (n.missing) {
+            <button type="button" class="tool italic" [disabled]="loading()" (click)="loading.set(true); unfold.emit(v.comment.id)">
+              @if (loading()) { Fetching… } @else { Read on: {{ n.missing | plural: 'more reply' : 'more replies' }} }
+            </button>
+          }
+        </div>
+      }
+    }
+  `,
+})
+export class CommentItem {
+  protected readonly session = inject(Session);
+  protected readonly desk = inject(Desk);
+  private readonly api = inject(Api);
+
+  /** Give either a tree node (in a thread) or a lone comment. */
+  readonly node = input<CommentNode>();
+  readonly single = input<CommentView>();
+  readonly depth = input(0);
+  readonly focus = input<number>();
+  readonly changed = output<CommentView>();
+  readonly added = output<CommentView>();
+  readonly unfold = output<number>();
+
+  protected readonly view = computed(() => (this.node()?.view ?? this.single())!);
+  protected readonly standalone = computed(() => !this.node());
+  protected readonly target = computed(() => this.focus() === this.view().comment.id);
+  protected readonly mine = computed(() => this.view().creator.id === this.session.myId());
+  protected readonly replies = computed(() => {
+    const node = this.node();
+    return node ? Math.max(countNodes(node.children), node.view.counts.child_count) : 0;
+  });
+  protected readonly open = signal(true);
+  protected readonly more = signal(false);
+  protected readonly replying = signal(false);
+  protected readonly editing = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly loading = signal(false);
+  protected readonly show = (v: CommentView) => this.changed.emit(v);
+
+  protected async startReply(): Promise<void> {
+    if (this.replying()) this.replying.set(false);
+    else if (await this.desk.member()) this.replying.set(true);
+  }
+  protected async reply(text: string): Promise<void> {
+    this.busy.set(true);
+    const { post, comment } = this.view();
+    const made = await this.desk.attempt(() => this.api.createComment(post.id, text, comment.id), 'Reply posted.');
+    this.busy.set(false);
+    if (!made) return;
+    this.replying.set(false);
+    this.added.emit(made);
+  }
+  protected async edit(text: string): Promise<void> {
+    this.busy.set(true);
+    const made = await this.desk.attempt(() => this.api.editComment(this.view().comment.id, text));
+    this.busy.set(false);
+    if (!made) return;
+    this.editing.set(false);
+    this.changed.emit(made);
+  }
+  protected async erase(): Promise<void> {
+    const { id, deleted } = this.view().comment;
+    if (!deleted) {
+      const yes = await this.desk.ask({ title: 'Delete this comment?', text: 'You can restore it later from the same menu.', confirm: 'Delete' });
+      if (yes === null) return;
+    }
+    const made = await this.desk.attempt(() => this.api.deleteComment(id, !deleted));
+    if (made) this.changed.emit(made);
+  }
+}

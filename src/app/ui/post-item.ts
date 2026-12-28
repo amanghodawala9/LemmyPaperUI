@@ -1,0 +1,88 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Api } from '../core/api';
+import { Desk } from '../core/desk';
+import { excerpt } from '../core/markdown';
+import type { PostView } from '../core/models';
+import { PrefsStore } from '../core/prefs';
+import { Session } from '../core/session';
+import { hostOf, mediaOf, safeUrl, sized } from '../core/util';
+import { CommunityLink, CountPipe, PersonLink, When } from './bits';
+import { Icon } from './icon';
+import { Vote } from './vote';
+
+/** One entry in the contents: title, opening line, byline. */
+@Component({
+  selector: 'app-post-item',
+  imports: [RouterLink, Icon, Vote, When, PersonLink, CommunityLink, CountPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block border-b border-rule' },
+  template: `
+    @let v = view();
+    <article class="grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] gap-x-4 pt-5 pb-3 sm:gap-x-6">
+      <div class="min-w-0">
+        <h2 class="text-[1.18rem] leading-snug font-[620] text-pretty" dir="auto">
+          <a data-entry class="hover:underline hover:decoration-1 hover:underline-offset-4" [class.text-pencil]="v.read" [routerLink]="link()">{{ v.post.name }}</a>
+        </h2>
+        @if (domain(); as d) {
+          <a class="meta mt-1 inline-flex max-w-full items-center gap-1.5 italic hover:underline" [href]="url()" target="_blank" rel="noopener noreferrer">
+            <span class="truncate">{{ d }}</span><app-icon name="out" /><span class="sr-only">(opens the linked page)</span>
+          </a>
+        }
+        @if (opening(); as text) {
+          <p class="mt-1.5 line-clamp-2 text-[0.95rem] leading-relaxed text-pencil" dir="auto">{{ text }}</p>
+        }
+        <p class="meta mt-2">
+          @if (pinned()) { <span class="mr-1.5 inline-flex items-center gap-1 text-oxblood"><app-icon name="pin" />Pinned</span> }
+          @if (v.post.locked) { <span class="mr-1.5 inline-flex items-center gap-1"><app-icon name="lock" />Locked</span> }
+          @if (v.post.nsfw) { <span class="mr-1.5 border border-oxblood px-1 text-xs text-oxblood">NSFW</span> }
+          @if (showCommunity()) { <app-community [community]="v.community" /> · }
+          <i>by</i>&ngsp;<app-person [person]="v.creator" /> · <app-when [iso]="v.post.published" />
+        </p>
+      </div>
+      @if (plate(); as src) {
+        <a class="relative mt-1 block sm:row-span-2 sm:mb-2 h-20 w-20 overflow-hidden border border-rule bg-sheet sm:h-24 sm:w-28" [routerLink]="link()" tabindex="-1" aria-hidden="true">
+          <img class="plate h-full w-full object-cover" [class.veiled]="v.post.nsfw && prefs.value().hideNsfw" [src]="src" alt="" loading="lazy" decoding="async" (error)="$any($event.target).parentElement.style.display = 'none'" />
+          @if (media() === 'video') {
+            <span class="absolute right-1 bottom-1 bg-sheet p-1 text-sm text-ink"><app-icon name="play" /></span>
+          }
+        </a>
+      }
+      <div class="col-start-1 -ml-2 flex flex-wrap items-center gap-x-2 max-sm:col-span-2 sm:self-start">
+        <app-vote [score]="v.counts.score" [mine]="v.my_vote" (vote)="desk.votePost(v, $event, show)" />
+        <a class="tool" [routerLink]="link()"><app-icon name="comment" />{{ v.counts.comments | count }}<span class="max-sm:sr-only">{{ v.counts.comments === 1 ? 'comment' : 'comments' }}</span></a>
+        <button type="button" class="tool" [attr.aria-pressed]="v.saved" (click)="desk.savePost(v, show)">
+          <app-icon name="bookmark" [solid]="v.saved" />{{ v.saved ? 'Saved' : 'Save' }}
+        </button>
+      </div>
+    </article>
+  `,
+})
+export class PostItem {
+  private readonly session = inject(Session);
+  private readonly api = inject(Api);
+  protected readonly desk = inject(Desk);
+  protected readonly prefs = inject(PrefsStore);
+  readonly view = input.required<PostView>();
+  readonly showCommunity = input(true);
+  readonly changed = output<PostView>();
+
+  protected readonly link = computed(() => this.session.to('post', this.view().post.id));
+  protected readonly media = computed(() => mediaOf(this.view().post));
+  protected readonly url = computed(() => safeUrl(this.view().post.url));
+  protected readonly domain = computed(() => (this.media() === 'link' ? hostOf(this.view().post.url) : ''));
+  protected readonly opening = computed(() => excerpt(this.view().post.body));
+  protected readonly pinned = computed(() => {
+    const { featured_community, featured_local } = this.view().post;
+    return this.showCommunity() ? featured_local : featured_community || featured_local;
+  });
+  protected readonly plate = computed(() => {
+    if (!this.prefs.value().thumbnails) return null;
+    const { thumbnail_url, url } = this.view().post;
+    return sized(thumbnail_url ?? (this.media() === 'image' ? url : undefined), 256);
+  });
+  protected readonly show = (v: PostView) => {
+    this.api.patch(v);
+    this.changed.emit(v);
+  };
+}

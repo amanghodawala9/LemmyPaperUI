@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <title>Lemmy Paper</title>
+  <base href="./">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="A quiet, paper-like reader for Lemmy.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#efe9db">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    // Apply the saved theme before first paint, so night readers get no white flash.
+    try {
+      var p = JSON.parse(localStorage.getItem('paper.prefs') || '{}'), t = p.theme || 'auto';
+      if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'paper';
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <app-root></app-root>
+  <noscript>Lemmy Paper needs JavaScript to fetch and typeset the pages.</noscript>
+</body>
+</html>

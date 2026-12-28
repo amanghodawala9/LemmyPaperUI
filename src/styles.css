@@ -1,0 +1,515 @@
+@import '@fontsource-variable/literata/opsz.css';
+@import '@fontsource-variable/literata/opsz-italic.css';
+@import '@fontsource/im-fell-english/400.css';
+@import '@fontsource/im-fell-english/400-italic.css';
+@import '@fontsource/courier-prime/400.css';
+@import '@fontsource/courier-prime/700.css';
+@import '@fontsource-variable/source-serif-4';
+@import '@fontsource-variable/source-serif-4/wght-italic.css';
+@import '@fontsource-variable/bitter';
+@import '@fontsource-variable/bitter/wght-italic.css';
+@import '@fontsource-variable/libre-franklin';
+@import '@fontsource-variable/libre-franklin/wght-italic.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/400-italic.css';
+@import '@fontsource/ibm-plex-mono/700.css';
+@import 'tailwindcss';
+
+/* IM Fell English has only old-style figures, so headings borrow Literata's. */
+@font-face {
+  font-family: 'Press Figures';
+  src: url('@fontsource-variable/literata/files/literata-latin-opsz-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
+
+/* Paper stocks. Each one is the same six inks on a different sheet. */
+:root, [data-theme='paper'] {
+  --paper: #efe9db; /* the desk-side page */
+  --sheet: #f8f4ea; /* a cleaner sheet laid on it */
+  --ink: #26221c;
+  --pencil: #5f574a; /* secondary text, 4.5:1 or better on both papers */
+  --rule: #cdc3ae; /* printed hairlines */
+  --edge: #8b8069; /* control outlines, 3:1 */
+  --oxblood: #8a2c1c; /* the editor's pen: used sparingly */
+  --grain: 0.5;
+  --plate: grayscale(1) contrast(1.12) brightness(1.03);
+  --plate-blend: multiply;
+  color-scheme: light;
+}
+[data-theme='eink'] {
+  --paper: #ffffff;
+  --sheet: #ffffff;
+  --ink: #000000;
+  --pencil: #3a3a3a;
+  --rule: #8a8a8a;
+  --edge: #4a4a4a;
+  --oxblood: #000000;
+  --grain: 0;
+  --plate: grayscale(1) contrast(1.3);
+}
+[data-theme='night'] {
+  --paper: #1c1a17;
+  --sheet: #24211d;
+  --ink: #ddd5c5;
+  --pencil: #a89f8e;
+  --rule: #443f36;
+  --edge: #7d7464;
+  --oxblood: #e09a82;
+  --grain: 0.35;
+  --plate: grayscale(1) brightness(0.85) sepia(0.12);
+  --plate-blend: normal;
+  color-scheme: dark;
+}
+[data-theme='newsprint'] {
+  --paper: #e0e0db;
+  --sheet: #ebebe7;
+  --ink: #202123;
+  --pencil: #505257;
+  --rule: #bcbdb9;
+  --edge: #787a7c;
+  --oxblood: #8c2430;
+  --grain: 0.6;
+}
+[data-theme='salmon'] {
+  --paper: #f8e2d0;
+  --sheet: #fdeee1;
+  --ink: #2d211d;
+  --pencil: #69524a;
+  --rule: #dcbba5;
+  --edge: #927160;
+  --oxblood: #8f1f3f;
+  --grain: 0.35;
+}
+[data-theme='ledger'] {
+  --paper: #dfe8d6;
+  --sheet: #ecf2e5;
+  --ink: #1c2820;
+  --pencil: #4a5b4d;
+  --rule: #b3c5ab;
+  --edge: #6d8069;
+  --oxblood: #96291f;
+  --grain: 0.35;
+}
+[data-theme='blueprint'] {
+  --paper: #15294a;
+  --sheet: #1b3259;
+  --ink: #e1e9f3;
+  --pencil: #a9bbd3;
+  --rule: #3a5482;
+  --edge: #7690b8;
+  --oxblood: #f3b27a;
+  --grain: 0.2;
+  --plate: grayscale(1) brightness(0.88);
+  --plate-blend: normal;
+  color-scheme: dark;
+}
+[data-theme='carbon'] {
+  --paper: #121116;
+  --sheet: #1a1920;
+  --ink: #d5d2de;
+  --pencil: #9f9bad;
+  --rule: #393644;
+  --edge: #757085;
+  --oxblood: #b9a2f0;
+  --grain: 0.2;
+  --plate: grayscale(1) brightness(0.8);
+  --plate-blend: normal;
+  color-scheme: dark;
+}
+/* Typefaces: --face sets the text, --press the headings. */
+:root, [data-font='book'] {
+  --face: 'Literata Variable', 'Literata', Georgia, 'Noto Serif', serif;
+  --press: 'Press Figures', 'IM Fell English', var(--face);
+  --press-weight: 400;
+}
+[data-font='journal'] {
+  --face: 'Source Serif 4 Variable', Georgia, serif;
+  --press: var(--face);
+  --press-weight: 600;
+}
+[data-font='slab'] {
+  --face: 'Bitter Variable', Rockwell, serif;
+  --press: var(--face);
+  --press-weight: 600;
+}
+[data-font='gazette'] {
+  --face: 'Libre Franklin Variable', 'Franklin Gothic Medium', sans-serif;
+  --press: var(--face);
+  --press-weight: 700;
+}
+[data-font='legible'] {
+  --face: 'Atkinson Hyperlegible Next Variable', Verdana, sans-serif;
+  --press: var(--face);
+  --press-weight: 700;
+}
+[data-font='mono'] {
+  --face: 'IBM Plex Mono', Consolas, monospace;
+  --press: var(--face);
+  --press-weight: 700;
+}
+[data-font='typewriter'] {
+  --face: 'Courier Prime', 'Courier New', monospace;
+}
+[data-font='plain'] {
+  --face: system-ui, 'Noto Sans', sans-serif;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-pencil: var(--pencil);
+  --color-rule: var(--rule);
+  --color-edge: var(--edge);
+  --color-oxblood: var(--oxblood);
+  --font-text: var(--face);
+  --font-press: var(--press);
+  --font-type: 'Courier Prime', 'Courier New', monospace;
+}
+@theme {
+  --text-xs: 0.78rem;
+  --text-sm: 0.875rem;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-lg: 62rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--rule);
+  }
+  html {
+    font-family: var(--face);
+    background: var(--paper);
+    color: var(--ink);
+    scrollbar-color: var(--edge) transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    line-height: 1.6;
+    font-optical-sizing: auto;
+    font-variant-numeric: lining-nums; /* full-height figures */
+    font-kerning: normal;
+    overflow-wrap: anywhere;
+  }
+  /* Paper fibre: one small static tile of noise, not a filter on the live page. */
+  [data-grain='true'] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--grain);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75 .6' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .36 0 0 0 0 .26 0 0 0 .55 -.17'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E");
+  }
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+  a, button, summary, select, label {
+    touch-action: manipulation;
+  }
+  button, summary, select, [type='checkbox'], [type='radio'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  input, textarea, select {
+    font-size: max(1rem, 16px);
+  }
+}
+
+@layer components {
+  .press {
+    font-family: var(--font-press);
+    font-weight: var(--press-weight);
+    line-height: 1.15;
+  }
+  .meta {
+    color: var(--pencil);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+  .meta a:hover, .plain-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .link {
+    text-decoration: underline;
+    text-decoration-color: var(--edge);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+
+  /* Buttons invert like an e-ink panel: at once, with no fade. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.6rem;
+    padding: 0.3rem 1rem;
+    border: 1px solid var(--edge);
+    border-radius: 2px;
+    background: var(--sheet);
+    color: var(--ink);
+    line-height: 1.3;
+    text-align: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn:hover:not(:disabled) {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .btn:active:not(:disabled), .btn-ink, .btn[aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .btn-ink:hover:not(:disabled) {
+    box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink);
+  }
+  /* Quiet inline controls. The padding is the touch target. */
+  .tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+    padding: 0.2rem 0.45rem;
+    color: var(--pencil);
+    font-size: var(--text-sm);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .tool:hover:not(:disabled) {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .tool[aria-pressed='true'] {
+    color: var(--oxblood);
+    font-weight: 700;
+  }
+  @media (pointer: coarse) {
+    .tool {
+      min-height: 44px;
+      min-width: 44px;
+      justify-content: center;
+    }
+  }
+
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--sheet);
+    border: 1px solid var(--edge);
+    border-radius: 2px;
+    color: var(--ink);
+  }
+  .field::placeholder {
+    color: var(--pencil);
+    font-style: italic;
+  }
+  .choice {
+    background: transparent;
+    border-bottom: 1px solid var(--edge);
+    min-height: 2.5rem;
+    padding-inline: 0.15rem;
+    max-width: 100%;
+  }
+  .choice option {
+    background: var(--sheet);
+    color: var(--ink);
+  }
+
+  .double-rule {
+    border: 0;
+    border-top: 1px solid var(--ink);
+    border-bottom: 3px solid var(--ink);
+    height: 6px;
+  }
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.15rem;
+    border-bottom: 3px solid transparent;
+    color: var(--pencil);
+    white-space: nowrap;
+  }
+  .tab:hover {
+    color: var(--ink);
+  }
+  .tab[aria-current] {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  /* An index card, with its red head-rule. */
+  .card {
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    box-shadow: 1px 2px 0 -1px var(--rule), 2px 4px 0 -1px var(--sheet), 2px 4px 0 0 var(--rule);
+    padding: 1rem 1.15rem 1.25rem;
+  }
+  .card > h2 {
+    font-family: var(--font-press);
+    font-weight: var(--press-weight);
+    font-size: 1.4rem;
+    line-height: 1.2;
+    padding-bottom: 0.45rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--oxblood);
+  }
+
+  /* Pictures print in ink. */
+  .plate {
+    filter: var(--plate);
+    mix-blend-mode: var(--plate-blend);
+  }
+  [data-images='colour'] .plate, .in-colour .plate {
+    filter: none;
+    mix-blend-mode: normal;
+  }
+  .veiled {
+    filter: grayscale(1) blur(22px) contrast(0.7);
+  }
+
+  /* Waiting: pencilled lines where the text will be. */
+  .stub {
+    height: 0.6em;
+    background: var(--rule);
+    opacity: 0.5;
+  }
+
+  /* Set text: markdown bodies. */
+  .prose {
+    line-height: 1.65;
+    hanging-punctuation: first last;
+  }
+  .prose > * + *, .prose blockquote > * + *, .prose li > * + *, .prose details > * + * {
+    margin-top: 0.8em;
+  }
+  .prose p {
+    text-wrap: pretty;
+  }
+  .prose a {
+    text-decoration: underline;
+    text-decoration-color: var(--edge);
+    text-underline-offset: 0.2em;
+  }
+  .prose a:hover {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+  .prose :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 650;
+    line-height: 1.3;
+    margin-top: 1.4em;
+  }
+  .prose > :first-child {
+    margin-top: 0;
+  }
+  .prose h1 { font-size: 1.35em; }
+  .prose h2 { font-size: 1.22em; }
+  .prose h3 { font-size: 1.1em; }
+  .prose ul { list-style: disc; padding-inline-start: 1.4em; }
+  .prose ol { list-style: decimal; padding-inline-start: 1.7em; }
+  .prose li + li { margin-top: 0.25em; }
+  .prose blockquote {
+    border-inline-start: 2px solid var(--edge);
+    padding-inline-start: 1em;
+    color: var(--pencil);
+    font-style: italic;
+  }
+  .prose blockquote em { font-style: normal; }
+  .prose code {
+    font-family: var(--font-type);
+    font-size: 0.95em;
+    background: color-mix(in srgb, var(--rule) 35%, transparent);
+    padding: 0.05em 0.3em;
+  }
+  .prose pre {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    background: var(--sheet);
+    padding: 0.8em 1em;
+    line-height: 1.45;
+    overflow-wrap: normal;
+  }
+  .prose pre code { background: none; padding: 0; }
+  .prose hr {
+    border: 0;
+    height: auto;
+    overflow: visible;
+    line-height: 1;
+    text-align: center;
+    color: var(--pencil);
+    margin-block: 1.4em;
+  }
+  .prose hr::before { content: '*  *  *'; white-space: pre; }
+  .prose img.plate {
+    max-width: 100%;
+    max-height: 70vh;
+    border: 1px solid var(--rule);
+  }
+  .prose img.emoji { display: inline; height: 1.6em; vertical-align: middle; }
+  .prose .table-scroll { overflow-x: auto; }
+  .prose table { border-collapse: collapse; font-size: 0.93em; font-variant-numeric: lining-nums tabular-nums; }
+  .prose th { border-bottom: 2px solid var(--ink); text-align: start; }
+  .prose td { border-bottom: 1px solid var(--rule); }
+  .prose :is(th, td) { padding: 0.35em 0.8em 0.35em 0; vertical-align: top; overflow-wrap: normal; }
+  .prose details { border: 1px dashed var(--edge); padding: 0.5em 0.9em; }
+  .prose summary { font-style: italic; }
+  .prose .footnotes { font-size: 0.88em; color: var(--pencil); }
+  .prose .footnotes-sep { margin-block: 1em; }
+  .prose sup, .prose sub { line-height: 0; }
+
+  /* Long posts open the way a chapter does. */
+  .chapter > p:first-child::first-letter {
+    font-family: var(--font-press);
+    font-weight: var(--press-weight);
+    font-size: 3.45em;
+    line-height: 0.8;
+    float: inline-start;
+    padding: 0.08em 0.09em 0 0;
+  }
+
+  dialog::backdrop {
+    background: color-mix(in srgb, var(--paper) 78%, transparent);
+  }
+}
+
+@media (forced-colors: active) {
+  .btn-ink, .btn[aria-pressed='true'] { border-width: 3px; }
+}
+@media print {
+  header, footer, aside, form, .tool, .btn, .no-print { display: none !important; }
+  body::before { display: none; }
+  html { background: none; color: #000; font-size: 11pt !important; }
+}
