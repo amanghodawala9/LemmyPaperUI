@@ -27,12 +27,18 @@ const MESSAGES: Record<string, string> = {
   only_mods_can_post_in_community: 'Only moderators can post in this community.',
   locked: 'This post is locked.',
   banned_from_community: 'You are banned from this community.',
+  invalid_post_title: 'This instance doesn’t accept that title. Try rewording it.',
+  invalid_url: 'This instance doesn’t accept that link.',
+  blocked_url: 'This instance doesn’t allow links to that site.',
+  invalid_body_field: 'The text is too long for this instance.',
+  language_not_allowed: 'This community doesn’t accept posts in your account’s language.',
   offline: 'The instance didn’t answer. Check your connection, or try again shortly.',
   timeout: 'The instance took too long to answer. Try again shortly.',
 };
 function explain(code: string, status: number): string {
   if (MESSAGES[code]) return MESSAGES[code];
   if (status === 429) return MESSAGES['rate_limit_error'];
+  if (status === 413) return 'That file is too large for this instance.';
   if (status >= 500) return 'The instance is having trouble right now. Try again shortly.';
   return code ? `The instance refused: ${code.replaceAll('_', ' ')}.` : `The instance answered with an error (${status}).`;
 }
@@ -131,6 +137,9 @@ export class Api {
     this.call<{ post_view: PostView }>('POST', 'post/like', { post_id, score }).then((r) => r.post_view);
   savePost = (post_id: number, save: boolean) =>
     this.call<{ post_view: PostView }>('PUT', 'post/save', { post_id, save }).then((r) => r.post_view);
+  /** The title of a web page, as the instance reads it. */
+  pageTitle = (url: string, signal?: AbortSignal) =>
+    this.call<{ metadata: { title?: string } }>('GET', 'post/site_metadata', { url }, signal).then((r) => r.metadata.title ?? '');
   createPost = (data: Params) => this.call<{ post_view: PostView }>('POST', 'post', data).then((r) => r.post_view);
   editPost = (data: Params) => this.call<{ post_view: PostView }>('PUT', 'post', data).then((r) => r.post_view);
   deletePost = (post_id: number, deleted: boolean) =>

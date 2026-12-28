@@ -8,6 +8,7 @@ import { Session } from '../core/session';
 import { handle, hostOf } from '../core/util';
 import { Blank, Seal, Waiting } from '../ui/bits';
 import { CommunityCard } from '../ui/community-card';
+import { Icon } from '../ui/icon';
 import { MarkdownView } from '../ui/markdown-view';
 import { Pager } from '../ui/pager';
 import { PostItem } from '../ui/post-item';
@@ -15,7 +16,7 @@ import { CountPipe } from '../ui/bits';
 
 /** The front page, and every community's page. */
 @Component({
-  imports: [RouterLink, PostItem, Pager, Waiting, Blank, Seal, CommunityCard, MarkdownView, CountPipe],
+  imports: [RouterLink, PostItem, Pager, Waiting, Blank, Seal, CommunityCard, MarkdownView, CountPipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (name()) {
@@ -45,7 +46,7 @@ import { CountPipe } from '../ui/bits';
 
     <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
       <section [attr.aria-label]="name() ? 'Posts' : 'Front page posts'">
-        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-rule pt-2">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-rule pt-2 sm:gap-x-6">
           @if (!name()) {
             <nav class="flex flex-wrap gap-x-3 sm:gap-x-5" aria-label="Which posts">
               @for (l of listings(); track l[0]) {
@@ -59,6 +60,7 @@ import { CountPipe } from '../ui/bits';
               @for (o of sorts; track o[0]) { <option [value]="o[0]" [selected]="o[0] === order()">{{ o[1] }}</option> }
             </select>
           </label>
+          <a class="tool -mr-2 text-ink" [class.lg:hidden]="name()" [routerLink]="session.to('submit')" [queryParams]="name() ? { c: name() } : {}"><app-icon name="pen" /><span>Write<span class="max-sm:sr-only"> a post</span></span></a>
         </div>
 
         @if (posts.hasValue()) {

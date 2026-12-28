@@ -26,6 +26,26 @@ export function safeUrl(url: string | undefined): string | null {
   return url && /^https?:\/\//i.test(url) ? url : null;
 }
 
+/** Adds the https:// that people leave off; anything else is only trimmed. */
+export function tidyUrl(input: string): string {
+  const url = input.trim();
+  return cleanHost(url) && !/^https?:/i.test(url) ? `https://${url}` : url;
+}
+
+/** Reads a whole community address ("!a@b.org", "https://b.org/c/a") as a handle; null for plain words. */
+export function communityFrom(input: string, instance: string): string | null {
+  const text = input.trim();
+  const link = /^https?:\/\/([^/]+)\/c\/([\w.-]+)(?:@([\w.:-]+))?\/?(?:[?#].*)?$/i.exec(text);
+  const [name, host] = link ? [link[2], link[3] ?? link[1]] : (/^!?([\w.-]+)@([\w.:-]+)$/.exec(text)?.slice(1) ?? []);
+  const home = cleanHost(host ?? '');
+  if (!home) return null;
+  return home === instance ? name : `${name}@${home}`;
+}
+
+/** The first picture in something pasted or dropped. */
+export const pictureIn = (data: DataTransfer | null): File | undefined =>
+  [...(data?.files ?? [])].find((f) => f.type.startsWith('image/'));
+
 export type Media = 'image' | 'video' | 'link' | 'text';
 export function mediaOf(post: Pick<Post, 'url' | 'url_content_type'>): Media {
   if (!safeUrl(post.url)) return 'text';

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, model, output, signal, viewChild } from '@angular/core';
 import { Api } from '../core/api';
 import { Desk } from '../core/desk';
+import { pictureIn } from '../core/util';
 import { Icon } from './icon';
 import { MarkdownView } from './markdown-view';
 
@@ -27,12 +28,12 @@ let serial = 0;
         <button type="button" class="tool" [attr.aria-pressed]="preview()" (click)="preview.set(!preview())">Preview</button>
       </div>
     </div>
-    <input #picker type="file" accept="image/*" hidden (change)="upload(picker)" />
+    <input #picker type="file" accept="image/*" hidden (change)="upload(picker.files?.[0]); picker.value = ''" />
     @if (preview()) {
       <div class="field min-h-32"><app-markdown [source]="text() || '*Nothing written yet.*'" /></div>
     } @else {
       <textarea #pad class="field min-h-32 resize-y leading-relaxed" [id]="id" [rows]="rows()" [value]="text()" dir="auto"
-        (input)="text.set(pad.value)" (keydown.control.enter)="submit()" (keydown.meta.enter)="submit()"></textarea>
+        (input)="text.set(pad.value)" (paste)="take($event, $event.clipboardData)" (drop)="take($event, $event.dataTransfer)" (keydown.control.enter)="submit()" (keydown.meta.enter)="submit()"></textarea>
     }
     @if (uploading()) { <p class="meta mt-1" role="status">Adding your picture…</p> }
     @if (action()) {
@@ -46,8 +47,8 @@ let serial = 0;
 export class Composer {
   private readonly api = inject(Api);
   private readonly desk = inject(Desk);
+  private readonly life = inject(DestroyRef);
   readonly label = input('Your reply');
-  readonly start = input('');
   readonly action = input('');
   readonly cancellable = input(true);
   readonly busy = input(false);
@@ -56,9 +57,9 @@ export class Composer {
   readonly cancel = output<void>();
 
   protected readonly id = `pad-${++serial}`;
-  readonly text = linkedSignal(() => this.start());
+  readonly text = model('', { alias: 'start' });
   protected readonly preview = signal(false);
-  protected readonly uploading = signal(false);
+  readonly uploading = signal(false);
   private readonly pad = viewChild<ElementRef<HTMLTextAreaElement>>('pad');
 
   focus(): void {
@@ -76,13 +77,21 @@ export class Composer {
     pad.focus();
     pad.setSelectionRange(a + before.length, a + before.length + inner.length);
   }
-  protected async upload(picker: HTMLInputElement): Promise<void> {
-    const file = picker.files?.[0];
-    picker.value = '';
-    if (!file || !(await this.desk.member())) return;
+  /** Pictures can be pasted or dropped straight onto the page. */
+  protected take(event: Event, data: DataTransfer | null): void {
+    const file = pictureIn(data);
+    if (!file) return;
+    event.preventDefault();
+    this.upload(file);
+  }
+  protected async upload(file: File | undefined): Promise<void> {
+    if (!file || this.uploading() || !(await this.desk.member())) return;
     this.uploading.set(true);
     const url = await this.desk.attempt(() => this.api.upload(file));
     this.uploading.set(false);
-    if (url) this.text.update((t) => `${t}${t && !t.endsWith('\n') ? '\n\n' : ''}![](${url})\n`);
+    if (!url || this.life.destroyed) return;
+    const at = this.pad()?.nativeElement.selectionEnd ?? this.text().length;
+    const before = this.text().slice(0, at);
+    this.text.set(`${before}${before && !before.endsWith('\n') ? '\n\n' : ''}![](${url})\n${this.text().slice(at)}`);
   }
 }

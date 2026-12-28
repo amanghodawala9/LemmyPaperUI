@@ -1,5 +1,5 @@
 import type { CommentView } from './models';
-import { ago, buildTree, cleanHost, countNodes, handle, mediaOf, safeUrl, sized, withVote } from './util';
+import { ago, buildTree, cleanHost, communityFrom, countNodes, handle, mediaOf, safeUrl, sized, tidyUrl, withVote } from './util';
 
 const comment = (id: number, path: string, child_count = 0) =>
   ({ comment: { id, path }, counts: { child_count } }) as unknown as CommentView;
@@ -18,6 +18,20 @@ describe('util', () => {
   it('allows only http links', () => {
     expect(safeUrl('javascript:alert(1)')).toBeNull();
     expect(safeUrl('https://a.org')).toBe('https://a.org');
+  });
+  it('completes web addresses', () => {
+    expect(tidyUrl(' example.org/a?b ')).toBe('https://example.org/a?b');
+    expect(tidyUrl('http://example.org')).toBe('http://example.org');
+    expect(tidyUrl('javascript:alert(1)')).toBe('javascript:alert(1)');
+    expect(tidyUrl('two words')).toBe('two words');
+  });
+  it('reads community addresses', () => {
+    expect(communityFrom('!a@b.org', 'x.org')).toBe('a@b.org');
+    expect(communityFrom('a@x.org', 'x.org')).toBe('a');
+    expect(communityFrom('https://b.org/c/a', 'x.org')).toBe('a@b.org');
+    expect(communityFrom('https://x.org/c/a@b.org?sort=New', 'x.org')).toBe('a@b.org');
+    expect(communityFrom('cooking', 'x.org')).toBeNull();
+    expect(communityFrom('a@b', 'x.org')).toBeNull();
   });
   it('tells media apart', () => {
     expect(mediaOf({ url: 'https://a.org/x.PNG?w=1' })).toBe('image');

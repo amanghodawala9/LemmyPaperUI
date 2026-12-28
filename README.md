@@ -47,6 +47,7 @@ The instance must allow cross-origin requests, which Lemmy does by default.
 
 - It uses Lemmy's v3 API (0.19.x).
 - Logins are stored in the browser's `localStorage`, one per instance, and each is sent only to its own instance.
+- Unfinished posts are kept as drafts in the browser's `localStorage`, on that device only, until published or discarded.
 - Moderation, registration and profile editing are left to the instance's own site.
 - Fonts (Literata, IM Fell English, Source Serif, Bitter, Libre Franklin, Atkinson Hyperlegible, IBM Plex Mono, Courier Prime) are bundled under the SIL Open Font License; nothing loads from a font CDN.
 
