@@ -1,4 +1,5 @@
 import { Injectable, effect, signal } from '@angular/core';
+import type { COMMENT_SORTS } from './models';
 
 /** Paper stocks, in the order they are offered. Their colours are in styles.css. */
 export const PAPERS = [
@@ -32,6 +33,9 @@ export interface Prefs {
   grain: boolean;
   images: 'ink' | 'colour';
   thumbnails: boolean;
+  excerpts: boolean;
+  spacing: 'roomy' | 'close';
+  commentSort: (typeof COMMENT_SORTS)[number][0];
   hideNsfw: boolean;
   shortcuts: boolean;
 }
@@ -42,6 +46,9 @@ export const DEFAULT_PREFS: Prefs = {
   grain: true,
   images: 'ink',
   thumbnails: true,
+  excerpts: true,
+  spacing: 'roomy',
+  commentSort: 'Hot',
   hideNsfw: true,
   shortcuts: true,
 };
@@ -76,6 +83,7 @@ export class PrefsStore {
       root.dataset['theme'] = p.theme === 'auto' ? (this.dark() ? 'night' : 'paper') : p.theme;
       root.dataset['font'] = p.font;
       root.dataset['images'] = p.images;
+      root.dataset['spacing'] = p.spacing;
       root.dataset['grain'] = String(p.grain);
       // A percentage keeps the reader's own browser font size in play.
       root.style.fontSize = `${(p.size / 16) * 100}%`;

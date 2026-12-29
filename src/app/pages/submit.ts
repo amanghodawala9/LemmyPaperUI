@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { Router, RouterLink } from '@angular/router';
 import { Api, messageOf } from '../core/api';
 import { Desk } from '../core/desk';
+import type { Post } from '../core/models';
 import { pageTitle } from '../core/page';
 import { readJson, writeJson } from '../core/prefs';
 import { Session } from '../core/session';
@@ -18,6 +19,8 @@ interface Draft {
   alt: string;
   body: string;
   nsfw: boolean;
+  /** A language's number; 0 leaves it to the instance. */
+  lang: number;
   /** The community the page was opened for, so a later choice outlives a reload. */
   from?: string;
 }
@@ -27,12 +30,12 @@ type Problems = Partial<Record<keyof Draft, string>>;
   imports: [RouterLink, Composer, CommunityPicker, Icon, Blank, Waiting],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="press text-4xl">{{ id() ? 'Edit your post' : 'Write a post' }}</h1>
+    <h1 class="press text-4xl">{{ id() ? 'Edit your post' : x() ? 'Cross-post' : 'Write a post' }}</h1>
     @if (!session.loggedIn()) {
       <app-blank title="A library card, please" text="Log in before you write.">
         <a class="btn btn-ink mt-6" [routerLink]="session.to('login')" [queryParams]="{ back: here }">Log in</a>
       </app-blank>
-    } @else if (id() && !old.hasValue()) {
+    } @else if (source() && !old.hasValue()) {
       @if (old.error(); as e) { <app-blank title="This page is missing" [text]="message(e)" [retry]="true" (again)="old.reload()" /> }
       @else { <app-waiting [lines]="3" /> }
     } @else {
@@ -80,6 +83,14 @@ type Problems = Partial<Record<keyof Draft, string>>;
           }
         </div>
         <app-composer label="Text (optional)" [rows]="10" [start]="d.body" (startChange)="set({ body: $event })" />
+        @if (languages().length > 1) {
+          <div>
+            <label for="lang">Language</label>
+            <select #lang id="lang" class="field mt-1 max-w-xs" (change)="set({ lang: +lang.value })">
+              @for (l of languages(); track l.id) { <option [value]="l.id" [selected]="l.id === d.lang">{{ l.id ? l.name : 'Not stated' }}</option> }
+            </select>
+          </div>
+        }
         <label class="flex min-h-11 items-center gap-3">
           <input #nsfw type="checkbox" class="h-5 w-5 shrink-0 accent-ink" [checked]="d.nsfw" (change)="set({ nsfw: nsfw.checked })" />
           <span>Not safe for work <span class="meta block">Hides the picture until a reader asks for it.</span></span>
@@ -102,6 +113,9 @@ export class SubmitPage {
   private readonly router = inject(Router);
   readonly id = input<string>();
   readonly c = input<string>();
+  /** A post to print again in another community. */
+  readonly x = input<string>();
+  protected readonly source = computed(() => this.id() ?? this.x());
   protected readonly here = this.router.url;
   protected readonly message = messageOf;
   protected readonly tidy = tidyUrl;
@@ -112,16 +126,16 @@ export class SubmitPage {
   protected readonly adding = computed(() => this.uploading() || !!this.composer()?.uploading());
 
   protected readonly old = resource({
-    params: () => (this.id() && this.session.loggedIn() ? { id: Number(this.id()), host: this.session.instance() } : undefined),
+    params: () => (this.source() && this.session.loggedIn() ? { id: Number(this.source()), host: this.session.instance() } : undefined),
     loader: ({ params, abortSignal }) => this.api.post(params.id, abortSignal),
   });
-  protected readonly post = computed(() => (this.id() && this.old.hasValue() ? this.old.value().post_view.post : undefined));
+  protected readonly post = computed(() => (this.source() && this.old.hasValue() ? this.old.value().post_view.post : undefined));
 
-  private readonly key = computed(() => `paper.draft.${this.session.instance()}.${this.id() ?? 'new'}`);
+  private readonly key = computed(() => `paper.draft.${this.session.instance()}.${this.id() ?? (this.x() ? `x${this.x()}` : 'new')}`);
   /** The page as it would be with nothing typed. */
   private readonly clean = computed<Draft>(() => {
     const p = this.post();
-    return { community: this.c() ?? '', title: p?.name ?? '', url: p?.url ?? '', alt: p?.alt_text ?? '', body: p?.body ?? '', nsfw: p?.nsfw ?? false, from: this.c() };
+    return { community: this.c() ?? '', title: p?.name ?? '', url: p?.url ?? '', alt: p?.alt_text ?? '', body: (this.x() && p ? quoted(p) : p?.body) ?? '', nsfw: p?.nsfw ?? false, lang: p?.language_id ?? 0, from: this.c() };
   });
   private readonly thrown = signal(0);
   protected readonly opened = computed(() => {
@@ -137,6 +151,12 @@ export class SubmitPage {
   protected readonly changed = computed(() => differs(this.draft(), this.clean()));
   protected readonly problems = linkedSignal<unknown, Problems>({ source: this.opened, computation: () => ({}) });
 
+  /** The reader's own languages; all of them for someone who hasn't chosen, or whose post uses another. */
+  protected readonly languages = computed(() => {
+    const known = this.session.site()?.all_languages ?? [];
+    const mine = new Set(this.session.me()?.discussion_languages);
+    return mine.size ? known.filter((l) => mine.has(l.id) || l.id === 0 || l.id === this.draft().lang) : known;
+  });
   protected readonly image = computed(() => {
     const url = this.draft().url.trim();
     const post = this.post();
@@ -159,7 +179,7 @@ export class SubmitPage {
   });
 
   constructor() {
-    pageTitle(() => (this.id() ? 'Edit your post' : 'Write a post'));
+    pageTitle(() => (this.id() ? 'Edit your post' : this.x() ? 'Cross-post' : 'Write a post'));
   }
   protected set(patch: Partial<Draft>): void {
     this.draft.update((d) => ({ ...d, ...patch }));
@@ -203,7 +223,7 @@ export class SubmitPage {
   }
   protected async submit(): Promise<void> {
     if (this.busy() || this.adding()) return;
-    const { community, title, alt, body: text, nsfw } = this.draft();
+    const { community, title, alt, body: text, nsfw, lang } = this.draft();
     const name = title.trim();
     const url = tidyUrl(this.draft().url);
     const problems: Problems = {};
@@ -222,10 +242,10 @@ export class SubmitPage {
     const post_id = this.id();
     const made = await this.desk.attempt(async () => {
       // An empty string clears a field on edit; a new post simply leaves it out.
-      if (post_id) return this.api.editPost({ post_id: Number(post_id), name, url, body, alt_text, nsfw });
+      if (post_id) return this.api.editPost({ post_id: Number(post_id), name, url, body, alt_text, nsfw, language_id: lang });
       const found = this.place()?.found;
       const { community_view } = found?.hasValue() ? found.value() : await this.api.community(community);
-      return this.api.createPost({ community_id: community_view.community.id, name, url: url || undefined, body: body || undefined, alt_text: alt_text || undefined, nsfw });
+      return this.api.createPost({ community_id: community_view.community.id, name, url: url || undefined, body: body || undefined, alt_text: alt_text || undefined, nsfw, language_id: lang || undefined });
     }, post_id ? 'Changes saved.' : 'Your post is published.');
     this.busy.set(false);
     if (!made) return;
@@ -235,6 +255,8 @@ export class SubmitPage {
   }
 }
 
+/** A cross-post says where it came from, and quotes it. */
+const quoted = (p: Post): string => [`Cross-posted from: ${p.ap_id}`, ...(p.body ? [p.body.replace(/^/gm, '> ')] : [])].join('\n\n');
 const validUrl = (url: string): boolean => !!safeUrl(url) && URL.canParse(url);
 /** Choosing a community alone is not worth keeping a draft for. */
-const differs = (a: Draft, b: Draft): boolean => (['title', 'url', 'alt', 'body', 'nsfw'] as const).some((k) => a[k] !== b[k]);
+const differs = (a: Draft, b: Draft): boolean => (['title', 'url', 'alt', 'body', 'nsfw', 'lang'] as const).some((k) => a[k] !== b[k]);

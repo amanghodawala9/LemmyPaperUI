@@ -23,6 +23,8 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', loadComponent: () => import('./pages/feed').then((m) => m.FeedPage) },
       { path: 'c/:name', loadComponent: () => import('./pages/feed').then((m) => m.FeedPage) },
+      { path: 'c/:name/edit', loadComponent: () => import('./pages/community-edit').then((m) => m.CommunityEditPage) },
+      { path: 'new-community', loadComponent: () => import('./pages/community-edit').then((m) => m.CommunityEditPage) },
       { path: 'post/:id/edit', loadComponent: () => import('./pages/submit').then((m) => m.SubmitPage) },
       { path: 'post/:id', loadComponent: () => import('./pages/post').then((m) => m.PostPage) },
       { path: 'comment/:id', loadComponent: () => import('./pages/post').then((m) => m.CommentRedirect) },
@@ -31,6 +33,9 @@ export const routes: Routes = [
       { path: 'search', loadComponent: () => import('./pages/search').then((m) => m.SearchPage) },
       { path: 'inbox', loadComponent: () => import('./pages/inbox').then((m) => m.InboxPage) },
       { path: 'login', loadComponent: () => import('./pages/login').then((m) => m.LoginPage) },
+      { path: 'signup', loadComponent: () => import('./pages/signup').then((m) => m.SignupPage) },
+      { path: 'modlog', loadComponent: () => import('./pages/modlog').then((m) => m.ModlogPage) },
+      { path: 'reports', loadComponent: () => import('./pages/reports').then((m) => m.ReportsPage) },
       { path: 'submit', loadComponent: () => import('./pages/submit').then((m) => m.SubmitPage) },
       { path: 'settings', loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage) },
       { path: '**', loadComponent: () => import('./pages/missing').then((m) => m.MissingPage) },

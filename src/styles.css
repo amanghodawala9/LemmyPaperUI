@@ -414,6 +414,10 @@
     border-color: var(--ink);
   }
 
+  [data-spacing='close'] .entry {
+    padding-block: 0.7rem 0.25rem;
+  }
+
   /* An index card, with its red head-rule. */
   .card {
     background: var(--sheet);

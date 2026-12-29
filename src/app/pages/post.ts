@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, messageOf } from '../core/api';
+import { Bench } from '../core/bench';
 import { Desk } from '../core/desk';
 import { COMMENT_SORTS, CommentView, PostView } from '../core/models';
 import { pageTitle } from '../core/page';
@@ -59,7 +60,7 @@ import { Vote } from '../ui/vote';
                 @else { <video class="mt-6 max-h-[80vh] w-full border border-rule" controls preload="metadata" [src]="url()"></video> }
               }
               @case ('link') {
-                <a class="group mt-6 flex gap-4 border border-edge bg-sheet p-4 hover:border-ink" [href]="url()" target="_blank" rel="noopener noreferrer">
+                <a class="group mt-6 flex gap-4 border border-edge bg-sheet p-4 hover:border-ink" [href]="url()" [attr.target]="session.linkTarget()" rel="noopener noreferrer">
                   <span class="min-w-0 flex-1">
                     <span class="line-clamp-2 leading-snug font-semibold group-hover:underline">{{ v.post.embed_title || v.post.url }}</span>
                     @if (v.post.embed_description) { <span class="meta mt-1 line-clamp-2">{{ v.post.embed_description }}</span> }
@@ -82,7 +83,27 @@ import { Vote } from '../ui/vote';
               } @else {
                 <button type="button" class="tool" (click)="desk.report('post', v.post.id)">Report</button>
               }
-            </div></div>
+              @if (session.loggedIn()) {
+                @if (more()) {
+                  <a class="tool" [routerLink]="session.to('submit')" [queryParams]="{ x: v.post.id }">Cross-post</a>
+                  <button type="button" class="tool" (click)="desk.hidePost(v, show)">{{ v.hidden ? 'Unhide' : 'Hide' }}</button>
+                  <button type="button" class="tool" (click)="desk.readPost(v, show)">{{ v.read ? 'Mark unread' : 'Mark read' }}</button>
+                  @if (!mine()) { <button type="button" class="tool" (click)="desk.blockPerson(v.creator)">Block author</button> }
+                }
+                <button type="button" class="tool" [attr.aria-expanded]="more()" (click)="more.set(!more())">{{ more() ? 'Less' : 'More' }}</button>
+              }
+            </div>
+            @if (session.canModerate(v.community.id)) {
+              <div class="-ml-2 flex flex-wrap items-center gap-x-1 border-t border-rule" role="group" aria-label="Moderate this post">
+                <span class="meta px-2 italic">Moderate</span>
+                <button type="button" class="tool" (click)="bench.lock(v, show)">{{ v.post.locked ? 'Unlock' : 'Lock' }}</button>
+                <button type="button" class="tool" (click)="bench.pin(v, 'Community', show)">{{ v.post.featured_community ? 'Unpin' : 'Pin' }}</button>
+                @if (session.admin()) { <button type="button" class="tool" (click)="bench.pin(v, 'Local', show)">{{ v.post.featured_local ? 'Unpin from front page' : 'Pin to front page' }}</button> }
+                <button type="button" class="tool" (click)="bench.removePost(v, show)">{{ v.post.removed ? 'Put back' : 'Remove' }}</button>
+                @if (!mine()) { <button type="button" class="tool" (click)="ban()">{{ v.creator_banned_from_community ? 'Lift ban' : 'Ban author' }}</button> }
+              </div>
+            }
+            </div>
             @if (detail.value()?.cross_posts?.length) {
               <p class="meta mt-2"><i>Also printed in</i>&ngsp;
                 @for (x of detail.value()!.cross_posts; track x.post.id) { <a class="link" [routerLink]="session.to('post', x.post.id)">{{ x.community.name }}</a> ({{ x.counts.comments | plural: 'comment' }}){{ $last ? '' : ', ' }} }
@@ -147,7 +168,9 @@ import { Vote } from '../ui/vote';
 export class PostPage {
   protected readonly session = inject(Session);
   protected readonly desk = inject(Desk);
+  protected readonly bench = inject(Bench);
   protected readonly prefs = inject(PrefsStore);
+  protected readonly more = signal(false);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
 
@@ -157,7 +180,7 @@ export class PostPage {
 
   protected readonly sorts = COMMENT_SORTS;
   protected readonly message = messageOf;
-  protected readonly order = signal<string>('Hot');
+  protected readonly order = linkedSignal<string>(() => this.prefs.value().commentSort);
   protected readonly focus = computed(() => Number(this.commentId()) || undefined);
   protected readonly writing = signal(false);
   protected readonly busy = signal(false);
@@ -196,7 +219,7 @@ export class PostPage {
   protected readonly domain = computed(() => hostOf(this.view()?.post.url));
   protected readonly source = computed(() => safeUrl(this.view()?.post.ap_id));
   protected readonly mine = computed(() => this.view()?.creator.id === this.session.myId());
-  protected readonly veiled = computed(() => !!this.view()?.post.nsfw && this.prefs.value().hideNsfw && !this.unveiled());
+  protected readonly veiled = computed(() => !!this.view()?.post.nsfw && this.session.veil() && !this.unveiled());
 
   constructor() {
     pageTitle(() => this.view()?.post.name);
@@ -239,6 +262,11 @@ export class PostPage {
   }
   protected copyLink(): void {
     this.desk.copy(new URL(`#/${this.session.instance()}/post/${this.id()}`, document.baseURI).href, 'Link copied.');
+  }
+  protected async ban(): Promise<void> {
+    const v = this.view()!;
+    const banned = await this.bench.ban(v.creator, v.community, !!v.creator_banned_from_community);
+    if (banned !== null) this.show({ ...this.view()!, creator_banned_from_community: banned });
   }
   protected async erase(): Promise<void> {
     const { id, deleted } = this.view()!.post;

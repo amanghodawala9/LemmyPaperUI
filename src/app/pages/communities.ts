@@ -19,6 +19,9 @@ import { Pager } from '../ui/pager';
       <input #q id="cq" type="search" class="field" placeholder="Find a community…" />
       <button class="btn">Find</button>
     </form>
+    @if (session.loggedIn() && (session.admin() || !session.site()?.site_view?.local_site?.community_creation_admin_only)) {
+      <p class="mt-3"><a class="link" [routerLink]="session.to('new-community')">Start a community</a></p>
+    }
     <nav class="mt-4 flex gap-5 border-b border-rule" aria-label="Which communities">
       @for (t of tabs(); track t[0]) {
         <a class="tab" [routerLink]="[]" [queryParams]="{ type: t[0], n: null }" queryParamsHandling="merge" [attr.aria-current]="t[0] === which() ? 'true' : null">{{ t[1] }}</a>

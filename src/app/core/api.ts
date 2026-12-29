@@ -1,8 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import type {
-  CommentView, CommunityDetail, CommunityView, MessageView, NoticeView, PersonDetail, PostDetail, PostList,
-  PostView, SearchResult, SiteResponse, UnreadCount,
+  Captcha, CommentReportView, CommentView, CommunityDetail, CommunityView, Instance, LoginAnswer, LoginToken, MessageView,
+  ModeratorView, NoticeView, PersonDetail, PostDetail, PostList, PostReportView, PostView, Resolved, SearchResult,
+  SiteResponse, UnreadCount, UploadView, UserSettings,
 } from './models';
+import type { ModlogResponse } from './modlog';
 import { Session } from './session';
 
 type Params = Record<string, string | number | boolean | undefined>;
@@ -32,6 +34,25 @@ const MESSAGES: Record<string, string> = {
   blocked_url: 'This instance doesn’t allow links to that site.',
   invalid_body_field: 'The text is too long for this instance.',
   language_not_allowed: 'This community doesn’t accept posts in your account’s language.',
+  invalid_password: 'A password needs 10 to 60 characters.',
+  passwords_do_not_match: 'The two new passwords aren’t the same.',
+  email_already_exists: 'Another account already uses that email address.',
+  email_required: 'This instance needs an email address for every account.',
+  invalid_email: 'That doesn’t look like an email address.',
+  invalid_display_name: 'This instance doesn’t accept that display name.',
+  invalid_matrix_id: 'A Matrix address looks like @name:example.org.',
+  bio_length_overflow: 'Your bio is too long. It can have up to 300 characters.',
+  invalid_name: 'That name isn’t allowed here. Use letters, numbers and underscores.',
+  user_already_exists: 'Someone already has that username.',
+  username_already_exists: 'Someone already has that username.',
+  community_already_exists: 'A community with that name already exists.',
+  captcha_incorrect: 'Those weren’t the letters in the picture. Try the new one.',
+  registration_closed: 'This instance isn’t taking new accounts.',
+  registration_application_answer_required: 'This instance needs an answer to its question.',
+  not_a_moderator: 'Only the moderators can do that.',
+  not_an_admin: 'Only the admins can do that.',
+  couldnt_find_object: 'This instance couldn’t find anything at that address.',
+  too_many_items: 'There is too much in that file for this instance to take at once.',
   offline: 'The instance didn’t answer. Check your connection, or try again shortly.',
   timeout: 'The instance took too long to answer. Try again shortly.',
 };
@@ -50,7 +71,7 @@ export class Api {
   /** Recently read listings, so that going back is instant. */
   private readonly pages = new Map<string, { at: number; value: PostList }>();
 
-  private async call<T>(method: string, path: string, data: Params = {}, signal?: AbortSignal, host = this.session.instance()): Promise<T> {
+  private async call<T>(method: string, path: string, data: object = {}, signal?: AbortSignal, host = this.session.instance()): Promise<T> {
     const url = new URL(`https://${host}/api/v3/${path}`);
     const headers: Record<string, string> = {};
     const token = host === this.session.instance() ? this.session.token() : undefined;
@@ -116,6 +137,8 @@ export class Api {
   community = (name: string, signal?: AbortSignal) => this.call<CommunityDetail>('GET', 'community', { name }, signal);
   communities = (q: Params, signal?: AbortSignal) =>
     this.call<{ communities: CommunityView[] }>('GET', 'community/list', { limit: 30, ...q }, signal).then((r) => r.communities);
+  /** Comments as a plain list, for feeds. A depth would make the server ignore the page size. */
+  commentFeed = (q: Params, signal?: AbortSignal) => this.comments({ max_depth: undefined, limit: 20, ...q }, signal);
   person = (q: Params, signal?: AbortSignal) => this.call<PersonDetail>('GET', 'user', { limit: 20, ...q }, signal);
   search = (q: Params, signal?: AbortSignal) =>
     this.call<SearchResult>('GET', 'search', { limit: 20, listing_type: 'All', ...q }, signal);
@@ -126,11 +149,62 @@ export class Api {
   messages = (q: Params, signal?: AbortSignal) =>
     this.call<{ private_messages: MessageView[] }>('GET', 'private_message/list', { limit: 20, ...q }, signal).then((r) => r.private_messages);
 
+  /** Finds the instance's own copy of a post, comment, person or community from its address elsewhere. */
+  resolve = (q: string) => this.call<Resolved>('GET', 'resolve_object', { q });
+  modlog = (q: Params, signal?: AbortSignal) => this.call<ModlogResponse>('GET', 'modlog', { limit: 20, ...q }, signal);
+  instances = () =>
+    this.call<{ federated_instances?: Partial<Record<'linked' | 'allowed' | 'blocked', Instance[]>> }>('GET', 'federated_instances').then(
+      ({ federated_instances: f }) => [...(f?.linked ?? []), ...(f?.allowed ?? []), ...(f?.blocked ?? [])]);
+
   // Account
   login = (host: string, username_or_email: string, password: string, totp_2fa_token?: string) =>
-    this.call<{ jwt?: string; registration_created: boolean; verify_email_sent: boolean }>(
-      'POST', 'user/login', { username_or_email, password, totp_2fa_token }, undefined, host);
+    this.call<LoginAnswer>('POST', 'user/login', { username_or_email, password, totp_2fa_token }, undefined, host);
+  register = (data: Params) => this.call<LoginAnswer>('POST', 'user/register', data);
+  captcha = (signal?: AbortSignal) => this.call<{ ok?: Captcha }>('GET', 'user/get_captcha', {}, signal).then((r) => r.ok ?? null);
+  resetPassword = (email: string) => this.call<unknown>('POST', 'user/password_reset', { email });
   logout = () => this.call<unknown>('POST', 'user/logout');
+
+  saveSettings = (data: UserSettings) => this.call<unknown>('PUT', 'user/save_user_settings', data);
+  /** Ends every login, this one included, and answers with a new one. */
+  changePassword = (old_password: string, new_password: string, new_password_verify: string) =>
+    this.call<LoginAnswer>('PUT', 'user/change_password', { old_password, new_password, new_password_verify });
+  logins = (signal?: AbortSignal) => this.call<LoginToken[]>('GET', 'user/list_logins', {}, signal);
+  totpSecret = () => this.call<{ totp_secret_url: string }>('POST', 'user/totp/generate').then((r) => r.totp_secret_url);
+  setTotp = (totp_token: string, enabled: boolean) => this.call<{ enabled: boolean }>('POST', 'user/totp/update', { totp_token, enabled });
+  exportSettings = () => this.call<object>('GET', 'user/export_settings');
+  importSettings = (data: object) => this.call<unknown>('POST', 'user/import_settings', data);
+  deleteAccount = (password: string, delete_content: boolean) =>
+    this.call<unknown>('POST', 'user/delete_account', { password, delete_content });
+  uploads = (page: number, signal?: AbortSignal) =>
+    this.call<{ images: UploadView[] }>('GET', 'account/list_media', { page, limit: 20 }, signal).then((r) => r.images);
+
+  // Moderating
+  removePost = (post_id: number, removed: boolean, reason?: string) =>
+    this.call<{ post_view: PostView }>('POST', 'post/remove', { post_id, removed, reason }).then((r) => r.post_view);
+  lockPost = (post_id: number, locked: boolean) =>
+    this.call<{ post_view: PostView }>('POST', 'post/lock', { post_id, locked }).then((r) => r.post_view);
+  pinPost = (post_id: number, featured: boolean, feature_type: 'Community' | 'Local') =>
+    this.call<{ post_view: PostView }>('POST', 'post/feature', { post_id, featured, feature_type }).then((r) => r.post_view);
+  removeComment = (comment_id: number, removed: boolean, reason?: string) =>
+    this.call<{ comment_view: CommentView }>('POST', 'comment/remove', { comment_id, removed, reason }).then((r) => r.comment_view);
+  distinguish = (comment_id: number, distinguished: boolean) =>
+    this.call<{ comment_view: CommentView }>('POST', 'comment/distinguish', { comment_id, distinguished }).then((r) => r.comment_view);
+  banFromCommunity = (data: { community_id: number; person_id: number; ban: boolean; reason?: string; expires?: number }) =>
+    this.call<{ banned: boolean }>('POST', 'community/ban_user', data);
+  setModerator = (community_id: number, person_id: number, added: boolean) =>
+    this.call<{ moderators: ModeratorView[] }>('POST', 'community/mod', { community_id, person_id, added }).then((r) => r.moderators);
+  createCommunity = (data: object) => this.call<{ community_view: CommunityView }>('POST', 'community', data).then((r) => r.community_view);
+  editCommunity = (data: object) => this.call<{ community_view: CommunityView }>('PUT', 'community', data).then((r) => r.community_view);
+  deleteCommunity = (community_id: number, deleted: boolean) =>
+    this.call<{ community_view: CommunityView }>('POST', 'community/delete', { community_id, deleted }).then((r) => r.community_view);
+  postReports = (q: Params, signal?: AbortSignal) =>
+    this.call<{ post_reports: PostReportView[] }>('GET', 'post/report/list', { limit: 20, ...q }, signal).then((r) => r.post_reports);
+  commentReports = (q: Params, signal?: AbortSignal) =>
+    this.call<{ comment_reports: CommentReportView[] }>('GET', 'comment/report/list', { limit: 20, ...q }, signal).then((r) => r.comment_reports);
+  resolveReport = (kind: 'post' | 'comment', report_id: number, resolved: boolean) =>
+    this.call<unknown>('PUT', `${kind}/report/resolve`, { report_id, resolved });
+  reportCount = () =>
+    this.call<{ comment_reports: number; post_reports: number }>('GET', 'user/report_count').then((r) => r.comment_reports + r.post_reports);
 
   // Writing
   votePost = (post_id: number, score: number) =>
@@ -144,6 +218,8 @@ export class Api {
   editPost = (data: Params) => this.call<{ post_view: PostView }>('PUT', 'post', data).then((r) => r.post_view);
   deletePost = (post_id: number, deleted: boolean) =>
     this.call<{ post_view: PostView }>('POST', 'post/delete', { post_id, deleted }).then((r) => r.post_view);
+  hidePost = (post_id: number, hide: boolean) => this.call<unknown>('POST', 'post/hide', { post_ids: [post_id], hide });
+  readPost = (post_id: number, read: boolean) => this.call<unknown>('POST', 'post/mark_as_read', { post_ids: [post_id], read });
   reportPost = (post_id: number, reason: string) => this.call<unknown>('POST', 'post/report', { post_id, reason });
 
   voteComment = (comment_id: number, score: number) =>
@@ -163,6 +239,7 @@ export class Api {
     this.call<{ community_view: CommunityView }>('POST', 'community/follow', { community_id, follow }).then((r) => r.community_view);
   blockCommunity = (community_id: number, block: boolean) => this.call<unknown>('POST', 'community/block', { community_id, block });
   blockPerson = (person_id: number, block: boolean) => this.call<unknown>('POST', 'user/block', { person_id, block });
+  blockInstance = (instance_id: number, block: boolean) => this.call<unknown>('POST', 'site/block', { instance_id, block });
 
   readReply = (comment_reply_id: number, read: boolean) =>
     this.call<unknown>('POST', 'comment/mark_as_read', { comment_reply_id, read });
@@ -173,6 +250,12 @@ export class Api {
   readAll = () => this.call<unknown>('POST', 'user/mark_all_as_read');
   sendMessage = (recipient_id: number, content: string) =>
     this.call<{ private_message_view: MessageView }>('POST', 'private_message', { recipient_id, content });
+  editMessage = (private_message_id: number, content: string) =>
+    this.call<{ private_message_view: MessageView }>('PUT', 'private_message', { private_message_id, content }).then((r) => r.private_message_view);
+  deleteMessage = (private_message_id: number, deleted: boolean) =>
+    this.call<{ private_message_view: MessageView }>('POST', 'private_message/delete', { private_message_id, deleted }).then((r) => r.private_message_view);
+  reportMessage = (private_message_id: number, reason: string) =>
+    this.call<unknown>('POST', 'private_message/report', { private_message_id, reason });
 
   /** Stores an image on the instance's pict-rs and returns its address. */
   async upload(file: File): Promise<string> {
@@ -187,5 +270,12 @@ export class Api {
     const out = await this.read<{ files?: { file: string }[] }>(res);
     if (!out.files?.length) throw new ApiError('', res.status);
     return `https://${host}/pictrs/image/${out.files[0].file}`;
+  }
+  uploadUrl = (alias: string) => `https://${this.session.instance()}/pictrs/image/${alias}`;
+  /** The delete token is the permission here; pict-rs answers without a body. */
+  async deleteUpload(alias: string, token: string): Promise<true> {
+    const res = await this.fetch(new URL(`https://${this.session.instance()}/pictrs/image/delete/${token}/${alias}`), { method: 'GET' });
+    if (!res.ok) throw new ApiError('', res.status);
+    return true;
   }
 }

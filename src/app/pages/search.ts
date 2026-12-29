@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, messageOf } from '../core/api';
 import type { CommentView, CommunityView, PostView, SearchResult } from '../core/models';
 import { pageNumber, pageTitle } from '../core/page';
 import { Session } from '../core/session';
+import { handle } from '../core/util';
 import { Blank, Waiting } from '../ui/bits';
 import { CommentItem } from '../ui/comment';
 import { Pager } from '../ui/pager';
@@ -26,12 +27,15 @@ const ORDERS = [['TopAll', 'Top'], ['New', 'Newest'], ['Old', 'Oldest']] as cons
     <h1 class="press text-4xl">Search</h1>
     <form class="mt-5 flex max-w-xl gap-2" role="search" (submit)="$event.preventDefault(); find(box.value)">
       <label for="q" class="sr-only">Search for</label>
-      <input #box id="q" type="search" class="field" placeholder="Words, or !community&#64;instance" [value]="q() ?? ''" />
-      <button class="btn btn-ink">Search</button>
+      <input #box id="q" type="search" class="field" placeholder="Words, a link, or !community&#64;instance" [value]="q() ?? ''" />
+      <button class="btn btn-ink" [disabled]="busy()">{{ busy() ? 'Looking…' : 'Search' }}</button>
     </form>
+    @if (c(); as name) {
+      <p class="mt-2 text-pencil"><i>Only in</i>&ngsp;<a class="link text-ink" [routerLink]="session.to('c', name)">{{ name }}</a>&ngsp;<a class="tool" [routerLink]="[]" [queryParams]="{ c: null, n: null }" queryParamsHandling="merge">Search everywhere</a></p>
+    }
     <div class="mt-4 flex flex-wrap items-center justify-between gap-x-6 border-b border-rule">
       <nav class="flex flex-wrap gap-x-3 max-sm:text-sm sm:gap-x-5" aria-label="What to search">
-        @for (k of kinds; track k[0]) {
+        @for (k of kinds(); track k[0]) {
           <a class="tab" [routerLink]="[]" [queryParams]="{ type: k[0], n: null }" queryParamsHandling="merge" [attr.aria-current]="k[0] === kind()[0] ? 'true' : null">{{ k[1] }}</a>
         }
       </nav>
@@ -64,18 +68,21 @@ export class SearchPage {
   readonly type = input<string>();
   readonly sort = input<string>();
   readonly n = input<string>();
-  protected readonly kinds = KINDS;
+  /** The handle of the one community to search. */
+  readonly c = input<string>();
+  protected readonly kinds = computed(() => (this.c() ? KINDS.slice(0, 2) : KINDS));
   protected readonly orders = ORDERS;
   protected readonly message = messageOf;
+  protected readonly busy = signal(false);
   protected readonly number = computed(() => pageNumber(this.n()));
-  protected readonly kind = computed(() => KINDS.find(([k]) => k === this.type()) ?? KINDS[0]);
+  protected readonly kind = computed(() => this.kinds().find(([k]) => k === this.type()) ?? KINDS[0]);
   protected readonly order = computed(() => ORDERS.find(([k]) => k === this.sort())?.[0] ?? 'TopAll');
   protected readonly found = resource({
     params: () => {
       const q = this.q();
       if (!q) return undefined;
       return {
-        q: { q, type_: this.kind()[0], sort: this.order(), page: this.number() },
+        q: { q, type_: this.kind()[0], sort: this.order(), page: this.number(), community_name: this.c() },
         host: this.session.instance(),
         member: this.session.loggedIn(),
       };
@@ -87,13 +94,24 @@ export class SearchPage {
   constructor() {
     pageTitle(() => (this.q() ? `“${this.q()}”` : 'Search'));
   }
-  protected find(text: string): void {
+  protected async find(text: string): Promise<void> {
     const q = text.trim();
+    if (/^https?:\/\/\S+$/i.test(q) && (await this.follow(q))) return;
     const actor = /^([!@])([\w.-]+)@([\w.-]+)$/.exec(q);
     if (actor) {
       const name = actor[3] === this.session.instance() ? actor[2] : `${actor[2]}@${actor[3]}`;
       this.router.navigate(this.session.to(actor[1] === '!' ? 'c' : 'u', name));
     } else if (q) this.router.navigate([], { queryParams: { q, n: null }, queryParamsHandling: 'merge' });
+  }
+  /** Opens the instance's own copy of a page elsewhere. Guests can only reach what it already has. */
+  private async follow(url: string): Promise<boolean> {
+    this.busy.set(true);
+    const found = await this.api.resolve(url).catch(() => null);
+    this.busy.set(false);
+    const { post, comment, community, person } = found ?? {};
+    const to = post ? ['post', post.post.id] : comment ? ['comment', comment.comment.id] : community ? ['c', handle(community.community)] : person ? ['u', handle(person.person)] : null;
+    if (to) this.router.navigate(this.session.to(...to));
+    return !!to;
   }
   protected resort(sort: string): void {
     this.router.navigate([], { queryParams: { sort, n: null }, queryParamsHandling: 'merge' });

@@ -1,6 +1,7 @@
-import { Injectable, computed, signal } from '@angular/core';
-import type { SiteResponse, UnreadCount } from './models';
-import { readJson, writeJson } from './prefs';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type { SiteResponse, UnreadCount, UserSettings } from './models';
+import { PrefsStore, readJson, writeJson } from './prefs';
+import { withSettings } from './settings';
 import { cleanHost } from './util';
 
 interface AppConfig {
@@ -18,6 +19,7 @@ const KEY = 'paper.session';
 
 @Injectable({ providedIn: 'root' })
 export class Session {
+  private readonly prefs = inject(PrefsStore);
   readonly config = signal<AppConfig>({
     title: '',
     defaultInstance: 'lemmy.world',
@@ -33,6 +35,21 @@ export class Session {
 
   readonly me = computed(() => this.site()?.my_user);
   readonly myId = computed(() => this.me()?.local_user_view.person.id);
+  /** The member's own Lemmy settings, once the instance has sent them. */
+  readonly settings = computed(() => this.me()?.local_user_view.local_user);
+  /** NSFW pictures are covered: by the account's setting for members, by this browser's for guests. */
+  readonly veil = computed(() => this.settings()?.blur_nsfw ?? this.prefs.value().hideNsfw);
+  readonly avatars = computed(() => this.settings()?.show_avatars !== false);
+  readonly linkTarget = computed(() => (this.settings()?.open_links_in_new_tab === false ? null : '_blank'));
+  readonly tallies = computed(
+    () => this.me()?.local_user_view.local_user_vote_display_mode ?? { score: false, upvotes: true, downvotes: true, upvote_percentage: false },
+  );
+  /** Instances this browser holds a login for. */
+  readonly savedHosts = computed(() => Object.keys(this.stored().tokens));
+  readonly admin = computed(() => !!this.settings()?.admin);
+  private readonly moderated = computed(() => new Set(this.me()?.moderates?.map((m) => m.community.id)));
+  readonly moderator = computed(() => this.admin() || this.moderated().size > 0);
+  readonly reports = signal(0);
   readonly loggedIn = computed(() => !!this.token());
   readonly downvotes = computed(() => this.site()?.site_view.local_site.enable_downvotes !== false);
   readonly unreadTotal = computed(() => {
@@ -63,6 +80,7 @@ export class Session {
     if (host !== this.instance()) {
       this.site.set(null);
       this.unread.set({ replies: 0, mentions: 0, private_messages: 0 });
+      this.reports.set(0);
       this.instance.set(host);
     }
     this.save({ last: host });
@@ -72,6 +90,13 @@ export class Session {
     if (token) tokens[host] = token;
     else delete tokens[host];
     this.save({ tokens });
+  }
+  canModerate(communityId: number): boolean {
+    return this.admin() || this.moderated().has(communityId);
+  }
+  /** Shows a settings change at once, before the instance has confirmed it. */
+  patchSettings(patch: UserSettings): void {
+    this.site.update((site) => (site?.my_user ? { ...site, my_user: withSettings(site.my_user, patch) } : site));
   }
   /** Router commands for a page on the current instance. */
   to(...parts: (string | number)[]): (string | number)[] {

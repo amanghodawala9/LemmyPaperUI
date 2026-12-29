@@ -27,6 +27,7 @@ import { Pager } from '../ui/pager';
           @for (t of tabs(); track t.key) {
             <a class="tab" [routerLink]="[]" [queryParams]="{ show: t.key, n: null }" queryParamsHandling="merge" [attr.aria-current]="t.key === tab() ? 'true' : null">{{ t.label }}@if (t.unread) {<b class="ml-1 text-oxblood">{{ t.unread }}<span class="sr-only"> unread</span></b>}</a>
           }
+          @if (session.moderator()) { <a class="tab" [routerLink]="session.to('reports')">Reports@if (session.reports(); as r) {<b class="ml-1 text-oxblood">{{ r }}<span class="sr-only"> unsettled</span></b>}</a> }
         </nav>
         <div class="flex flex-wrap items-center gap-x-2">
           <label class="tool"><input type="checkbox" class="accent-ink" [checked]="unreadOnly()" (change)="unreadOnly.set(!unreadOnly())" />Unread only</label>
@@ -48,11 +49,21 @@ import { Pager } from '../ui/pager';
               · <app-when [iso]="m.private_message.published" />
               @if (!mine(m) && !m.private_message.read) { · <b class="text-oxblood">unread</b> }
             </p>
+            @if (editing() === m.private_message.id) {
+              <app-composer class="mt-2 max-w-[68ch]" label="Edit your letter" action="Save changes" [start]="m.private_message.content" [busy]="busy()" (send)="edit(m, $event)" (cancel)="editing.set(0)" />
+            } @else {
             <app-markdown class="mt-1 max-w-[68ch]" [source]="m.private_message.deleted ? '*This letter was deleted.*' : m.private_message.content" />
-            @if (!mine(m)) {
+            }
+            @if (mine(m)) {
+              <div class="-ml-2">
+                @if (!m.private_message.deleted) { <button type="button" class="tool" (click)="editing.set(m.private_message.id)">Edit</button> }
+                <button type="button" class="tool" (click)="erase(m)">{{ m.private_message.deleted ? 'Restore' : 'Delete' }}</button>
+              </div>
+            } @else {
               <div class="-ml-2">
                 <button type="button" class="tool" [attr.aria-expanded]="replyTo() === m.private_message.id" (click)="replyTo.set(replyTo() === m.private_message.id ? 0 : m.private_message.id)">Reply</button>
                 <button type="button" class="tool" (click)="toggleLetter(m)">{{ m.private_message.read ? 'Mark unread' : 'Mark read' }}</button>
+                <button type="button" class="tool" (click)="desk.report('message', m.private_message.id)">Report</button>
               </div>
               @if (replyTo() === m.private_message.id) {
                 <app-composer class="mt-2 max-w-[68ch]" [label]="'Reply to ' + m.creator.name" action="Send" [busy]="busy()" (send)="answer(m, $event)" (cancel)="replyTo.set(0)" />
@@ -71,13 +82,14 @@ import { Pager } from '../ui/pager';
 export class InboxPage {
   protected readonly session = inject(Session);
   private readonly api = inject(Api);
-  private readonly desk = inject(Desk);
+  protected readonly desk = inject(Desk);
   readonly section = input<string | undefined>(undefined, { alias: 'show' });
   readonly n = input<string>();
   protected readonly message = messageOf;
   protected readonly number = computed(() => pageNumber(this.n()));
   protected readonly unreadOnly = signal(false);
   protected readonly replyTo = signal(0);
+  protected readonly editing = signal(0);
   protected readonly busy = signal(false);
   protected readonly tabs = computed(() => {
     const u = this.session.unread();
@@ -130,6 +142,22 @@ export class InboxPage {
       letters: i.letters.map((l) => (l.private_message.id === id ? { ...l, private_message: { ...l.private_message, read: !read } } : l)),
     });
     this.desk.refreshUnread();
+  }
+  private setLetter(view: MessageView): void {
+    this.items.update((i) => i && { ...i, letters: i.letters.map((l) => (l.private_message.id === view.private_message.id ? view : l)) });
+  }
+  protected async edit(m: MessageView, text: string): Promise<void> {
+    this.busy.set(true);
+    const made = await this.desk.attempt(() => this.api.editMessage(m.private_message.id, text), 'Letter changed.');
+    this.busy.set(false);
+    if (!made) return;
+    this.editing.set(0);
+    this.setLetter(made);
+  }
+  protected async erase({ private_message: { id, deleted } }: MessageView): Promise<void> {
+    if (!deleted && (await this.desk.ask({ title: 'Delete this letter?', text: 'It disappears for the person you sent it to. You can restore it later.', confirm: 'Delete' })) === null) return;
+    const made = await this.desk.attempt(() => this.api.deleteMessage(id, !deleted));
+    if (made) this.setLetter(made);
   }
   protected async readAll(): Promise<void> {
     if (!(await this.desk.attempt(() => this.api.readAll(), 'Everything is marked read.'))) return;

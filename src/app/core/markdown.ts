@@ -7,6 +7,8 @@ import { safeUrl } from './util';
 export type MarkdownEnv = {
   host: string;
   knownHosts: ReadonlySet<string>;
+  /** Open outside links in the same tab. */
+  sameTab?: boolean;
 };
 
 // Raw HTML stays off; Angular's sanitizer is a second line of defence when the result is shown.
@@ -110,7 +112,7 @@ md.renderer.rules['link_open'] = (tokens, i, options, rawEnv, self) => {
     if (local) token.attrSet('href', local);
     else {
       if (href.startsWith('/')) token.attrSet('href', `https://${env.host}${href}`);
-      token.attrSet('target', '_blank');
+      if (!env.sameTab) token.attrSet('target', '_blank');
       token.attrSet('rel', 'noopener noreferrer nofollow');
     }
   }

@@ -18,7 +18,7 @@ export class MarkdownView {
   readonly opening = input(false);
 
   protected readonly html = computed(() =>
-    renderMarkdown(this.source(), { host: this.session.instance(), knownHosts: this.session.knownHosts() }),
+    renderMarkdown(this.source(), { host: this.session.instance(), knownHosts: this.session.knownHosts(), sameTab: !this.session.linkTarget() }),
   );
   protected readonly chapter = computed(() => this.opening() && /^\s*["“'‘]?\p{Lu}[^\n]{220,}/u.test(this.source()));
 

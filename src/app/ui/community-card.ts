@@ -33,9 +33,15 @@ import { MarkdownView } from './markdown-view';
       <h3 class="mt-5 text-sm font-semibold">Moderators</h3>
       <p class="meta [&_a]:underline [&_a]:underline-offset-2">@for (m of moderators(); track m.moderator.id) { <app-person [person]="m.moderator" />{{ $last ? '' : ', ' }} }</p>
     }
-    @if (session.loggedIn()) {
-      <button type="button" class="tool mt-3 -ml-2" (click)="block()">{{ v.blocked ? 'Unblock this community' : 'Block this community' }}</button>
-    }
+    <div class="mt-3 -ml-2 flex flex-wrap">
+      <a class="tool" [routerLink]="session.to('search')" [queryParams]="{ c: name() }">Search here</a>
+      <a class="tool" [routerLink]="session.to('modlog')" [queryParams]="{ c: name() }">Modlog</a>
+      @if (v.community.local) { <a class="tool" [href]="feed()" target="_blank" rel="noopener noreferrer">RSS feed</a> }
+      @if (session.canModerate(v.community.id)) { <a class="tool" [routerLink]="session.to('c', name(), 'edit')">Edit this community</a> }
+      @if (session.loggedIn()) {
+        <button type="button" class="tool" (click)="block()">{{ v.blocked ? 'Unblock this community' : 'Block this community' }}</button>
+      }
+    </div>
   `,
 })
 export class CommunityCard {
@@ -46,6 +52,7 @@ export class CommunityCard {
   readonly moderators = input<ModeratorView[]>([]);
   readonly changed = output<CommunityView>();
   protected readonly name = computed(() => handle(this.view().community));
+  protected readonly feed = computed(() => `https://${this.session.instance()}/feeds/c/${this.name()}.xml?sort=New`);
   protected readonly show = (v: CommunityView) => this.changed.emit(v);
 
   protected async block(): Promise<void> {

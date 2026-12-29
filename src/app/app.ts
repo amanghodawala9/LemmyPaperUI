@@ -71,12 +71,18 @@ import { TypePicker } from './ui/type-picker';
 
     <dialog #dialog class="card m-auto w-[min(28rem,calc(100vw-2rem))] text-ink" aria-labelledby="ask" (close)="desk.answer(null)">
       @if (desk.question(); as q) {
-        <form (submit)="$event.preventDefault(); desk.answer(note()?.nativeElement?.value ?? '')">
+        <form (submit)="$event.preventDefault(); reply()">
           <h2 id="ask" class="press border-b border-oxblood pb-2 text-2xl">{{ q.title }}</h2>
           @if (q.text) { <p class="mt-3 text-pencil">{{ q.text }}</p> }
           @if (q.field) {
             <label for="note" class="mt-4 block">{{ q.field }}</label>
-            <textarea #note id="note" class="field mt-1" rows="3" maxlength="1000" required></textarea>
+            <textarea #note id="note" class="field mt-1" rows="3" maxlength="1000" [required]="!q.optional"></textarea>
+          }
+          @if (q.choices; as c) {
+            <label for="choice" class="mt-4 block">{{ c.label }}</label>
+            <select #choice id="choice" class="field mt-1">
+              @for (o of c.options; track o[0]) { <option [value]="o[0]">{{ o[1] }}</option> }
+            </select>
           }
           <div class="mt-5 flex justify-end gap-3">
             <button type="button" class="btn" (click)="desk.answer(null)">Cancel</button>
@@ -96,6 +102,8 @@ export class App {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   protected readonly note = viewChild<ElementRef<HTMLTextAreaElement>>('note');
 
+  private readonly choice = viewChild<ElementRef<HTMLSelectElement>>('choice');
+
   protected readonly name = computed(() => this.session.config().title || this.session.site()?.site_view.site.name || this.session.instance());
   protected readonly atHome = signal(false);
   protected readonly styling = signal<'paper' | 'type'>('paper');
@@ -105,7 +113,7 @@ export class App {
     return [
       { label: 'Communities', icon: 'people' as const, to: s.to('communities'), badge: 0 },
       { label: 'Search', icon: 'search' as const, to: s.to('search'), badge: 0 },
-      ...(s.loggedIn() ? [{ label: 'Inbox', icon: 'envelope' as const, to: s.to('inbox'), badge: s.unreadTotal() }] : []),
+      ...(s.loggedIn() ? [{ label: 'Inbox', icon: 'envelope' as const, to: s.to('inbox'), badge: s.unreadTotal() + s.reports() }] : []),
       { label: 'Settings', icon: 'gear' as const, to: s.to('settings'), badge: 0 },
       me
         ? { label: me.display_name || me.name, icon: 'person' as const, to: s.to('u', me.name), badge: 0 }
@@ -118,8 +126,8 @@ export class App {
       this.session.instance();
       this.session.token();
       untracked(() => {
-        this.desk.refreshSite();
-        this.desk.refreshUnread();
+        // Report counts depend on what the site details say the reader moderates.
+        this.desk.refreshSite().then(() => this.desk.refreshUnread());
       });
     });
     const timer = setInterval(() => document.visibilityState === 'visible' && this.desk.refreshUnread(), 120_000);
@@ -158,6 +166,10 @@ export class App {
       else requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
+  }
+  protected reply(): void {
+    this.desk.chosen = this.choice()?.nativeElement.value ?? '';
+    this.desk.answer(this.note()?.nativeElement.value ?? '');
   }
   protected toMain(): void {
     this.main().nativeElement.focus({ preventScroll: true });

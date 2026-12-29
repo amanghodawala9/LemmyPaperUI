@@ -6,9 +6,15 @@ export const SORTS = [
   ['Scaled', 'Scaled'],
   ['New', 'New'],
   ['Old', 'Old'],
+  ['TopHour', 'Top this hour'],
+  ['TopSixHour', 'Top in six hours'],
+  ['TopTwelveHour', 'Top in twelve hours'],
   ['TopDay', 'Top today'],
   ['TopWeek', 'Top this week'],
   ['TopMonth', 'Top this month'],
+  ['TopThreeMonths', 'Top in three months'],
+  ['TopSixMonths', 'Top in six months'],
+  ['TopNineMonths', 'Top in nine months'],
   ['TopYear', 'Top this year'],
   ['TopAll', 'Top of all time'],
   ['MostComments', 'Most comments'],
@@ -23,7 +29,6 @@ export const COMMENT_SORTS = [
   ['Controversial', 'Controversial'],
 ] as const;
 
-export type Listing = 'All' | 'Local' | 'Subscribed';
 export type Subscribed = 'Subscribed' | 'NotSubscribed' | 'Pending';
 
 export interface Person {
@@ -33,6 +38,8 @@ export interface Person {
   avatar?: string;
   banner?: string;
   bio?: string;
+  matrix_user_id?: string;
+  instance_id: number;
   actor_id: string;
   local: boolean;
   banned: boolean;
@@ -47,6 +54,8 @@ export interface Community {
   description?: string;
   icon?: string;
   banner?: string;
+  instance_id: number;
+  visibility?: 'Public' | 'LocalOnly';
   actor_id: string;
   local: boolean;
   nsfw: boolean;
@@ -108,6 +117,8 @@ export interface PostView {
   subscribed: Subscribed;
   saved: boolean;
   read: boolean;
+  hidden?: boolean;
+  creator_banned_from_community?: boolean;
   my_vote?: number;
   unread_comments: number;
 }
@@ -119,6 +130,7 @@ export interface CommentView {
   counts: Counts & { child_count: number };
   creator_is_moderator: boolean;
   creator_is_admin: boolean;
+  creator_banned_from_community?: boolean;
   saved: boolean;
   my_vote?: number;
 }
@@ -155,24 +167,129 @@ export interface ModeratorView {
   community: Community;
   moderator: Person;
 }
+export interface LocalUser {
+  email?: string;
+  email_verified: boolean;
+  show_nsfw: boolean;
+  blur_nsfw: boolean;
+  auto_expand: boolean;
+  default_sort_type: string;
+  default_listing_type: string;
+  show_avatars: boolean;
+  send_notifications_to_email: boolean;
+  show_bot_accounts: boolean;
+  show_read_posts: boolean;
+  open_links_in_new_tab: boolean;
+  infinite_scroll_enabled: boolean;
+  post_listing_mode: string;
+  enable_keyboard_navigation: boolean;
+  enable_animated_images: boolean;
+  collapse_bot_comments: boolean;
+  totp_2fa_enabled: boolean;
+  admin: boolean;
+}
+/** Which tallies the reader wants to see. Absent before Lemmy 0.19.4. */
+export interface VoteDisplay {
+  score: boolean;
+  upvotes: boolean;
+  downvotes: boolean;
+  upvote_percentage: boolean;
+}
+export interface Instance {
+  id: number;
+  domain: string;
+}
 export interface MyUser {
   local_user_view: {
-    local_user: {
-      show_nsfw: boolean;
-      default_sort_type: string;
-      default_listing_type: string;
-    };
+    local_user: LocalUser;
+    local_user_vote_display_mode?: VoteDisplay;
     person: Person;
   };
   follows: { community: Community }[];
+  moderates: ModeratorView[];
   community_blocks: { community: Community }[];
+  instance_blocks: { instance: Instance }[];
   person_blocks: { target: Person }[];
+  discussion_languages: number[];
+}
+/** What `user/save_user_settings` takes. Anything left out stays as it is; '' clears a text. */
+export interface UserSettings
+  extends Partial<Omit<LocalUser, 'email_verified' | 'totp_2fa_enabled' | 'admin'>> {
+  avatar?: string;
+  banner?: string;
+  display_name?: string;
+  bio?: string;
+  matrix_user_id?: string;
+  bot_account?: boolean;
+  discussion_languages?: number[];
+  show_scores?: boolean;
+  show_upvotes?: boolean;
+  show_downvotes?: boolean;
+  show_upvote_percentage?: boolean;
+}
+export interface Language {
+  id: number;
+  code: string;
+  name: string;
+}
+export interface LoginToken {
+  published: string;
+  ip?: string;
+  user_agent?: string;
+}
+export interface UploadView {
+  local_image: { pictrs_alias: string; pictrs_delete_token: string; published: string };
+}
+export interface LoginAnswer {
+  jwt?: string;
+  registration_created: boolean;
+  verify_email_sent: boolean;
+}
+export interface Captcha {
+  png: string;
+  wav: string;
+  uuid: string;
+}
+interface Report {
+  id: number;
+  reason: string;
+  resolved: boolean;
+  published: string;
+}
+export interface PostReportView {
+  post_report: Report & { original_post_name: string; original_post_body?: string };
+  post: Post;
+  community: Community;
+  creator: Person;
+  post_creator: Person;
+  resolver?: Person;
+}
+export interface CommentReportView {
+  comment_report: Report & { original_comment_text: string };
+  comment: Comment;
+  post: Post;
+  community: Community;
+  creator: Person;
+  comment_creator: Person;
+  resolver?: Person;
+}
+export interface Resolved {
+  comment?: CommentView;
+  post?: PostView;
+  community?: CommunityView;
+  person?: PersonView;
 }
 export interface SiteResponse {
   site_view: {
     site: { name: string; description?: string; sidebar?: string; icon?: string };
     local_site: {
       enable_downvotes?: boolean;
+      enable_nsfw?: boolean;
+      community_creation_admin_only?: boolean;
+      require_email_verification?: boolean;
+      application_question?: string;
+      captcha_enabled?: boolean;
+      actor_name_max_length?: number;
       registration_mode: string;
       legal_information?: string;
     };
@@ -180,6 +297,9 @@ export interface SiteResponse {
   };
   admins: PersonView[];
   version: string;
+  all_languages: Language[];
+  discussion_languages: number[];
+  taglines?: { content: string }[];
   my_user?: MyUser;
 }
 export interface PostList {
@@ -195,6 +315,7 @@ export interface PostDetail {
 export interface CommunityDetail {
   community_view: CommunityView;
   moderators: ModeratorView[];
+  discussion_languages?: number[];
 }
 export interface PersonDetail {
   person_view: PersonView;

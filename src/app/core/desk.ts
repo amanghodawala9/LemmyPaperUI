@@ -1,15 +1,20 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Api, messageOf } from './api';
-import type { CommentView, CommunityView, PostView } from './models';
+import type { CommentView, CommunityView, Person, PostView, UserSettings } from './models';
 import { Session } from './session';
-import { withVote } from './util';
+import { currentSettings, voteSettings } from './settings';
+import { handle, withVote } from './util';
 
 export interface Question {
   title: string;
   text?: string;
   /** When set, the dialog asks for text under this label. */
   field?: string;
+  /** The text may be left empty. */
+  optional?: boolean;
+  /** Offered in a list; the choice is left in `Desk.chosen`. */
+  choices?: { label: string; options: [string, string][] };
   confirm: string;
 }
 
@@ -24,6 +29,9 @@ export class Desk {
   readonly question = signal<Question | null>(null);
   private answerWith: ((value: string | null) => void) | null = null;
   private timer = 0;
+  /** What was picked from the last question's choices. */
+  chosen = '';
+  private saving: Promise<unknown> = Promise.resolve();
 
   say(text: string, bad = false): void {
     clearTimeout(this.timer);
@@ -85,18 +93,61 @@ export class Desk {
     show({ ...view, saved: !view.saved });
     show((await this.attempt(() => this.api.saveComment(view.comment.id, !view.saved))) ?? view);
   }
-  async report(kind: 'post' | 'comment', id: number): Promise<void> {
+  async hidePost(view: PostView, show: (v: PostView) => void): Promise<void> {
+    if (!(await this.member())) return;
+    const hidden = !view.hidden;
+    if (await this.attempt(() => this.api.hidePost(view.post.id, hidden), hidden ? 'Hidden from your lists.' : 'Back in your lists.')) {
+      show({ ...view, hidden });
+    }
+  }
+  async readPost(view: PostView, show: (v: PostView) => void): Promise<void> {
+    if (!(await this.member())) return;
+    const read = !view.read;
+    if (await this.attempt(() => this.api.readPost(view.post.id, read))) show({ ...view, read });
+  }
+  /** Resolves true once the person is blocked. */
+  async blockPerson(person: Person): Promise<boolean> {
+    if (!(await this.member())) return false;
+    const yes = await this.ask({
+      title: `Block @${handle(person)}?`,
+      text: 'You won’t see what they write. You can undo this in Settings.',
+      confirm: 'Block',
+    });
+    if (yes === null || !(await this.attempt(() => this.api.blockPerson(person.id, true), 'Blocked.'))) return false;
+    this.api.forget();
+    await this.refreshSite();
+    return true;
+  }
+  /** Saves account settings, in the order they were changed. The page shows them at once. */
+  saveSettings(patch: UserSettings, done?: string): Promise<boolean> {
+    const me = this.session.me();
+    const host = this.session.instance();
+    if (!me) return Promise.resolve(false);
+    const before = currentSettings(me, patch);
+    this.session.patchSettings(patch);
+    const work = this.saving.then(async () => {
+      if (host !== this.session.instance()) return false;
+      const votes = voteSettings(this.session.me()?.local_user_view.local_user_vote_display_mode);
+      const ok = await this.attempt(() => this.api.saveSettings({ ...votes, ...patch }), done);
+      if (!ok && host === this.session.instance()) this.session.patchSettings(before);
+      this.api.forget();
+      return !!ok;
+    });
+    this.saving = work;
+    return work;
+  }
+  async report(kind: 'post' | 'comment' | 'message', id: number): Promise<void> {
     if (!(await this.member())) return;
     const reason = await this.ask({
-      title: `Report this ${kind}`,
-      text: 'The community’s moderators will read your note.',
+      title: `Report this ${kind === 'message' ? 'letter' : kind}`,
+      text: `${kind === 'message' ? 'The instance’s admins' : 'The community’s moderators'} will read your note.`,
       field: 'What’s wrong with it?',
       confirm: 'Send report',
     });
     if (!reason) return;
     await this.attempt(
-      () => (kind === 'post' ? this.api.reportPost(id, reason) : this.api.reportComment(id, reason)),
-      'Report sent to the moderators.',
+      () => (kind === 'post' ? this.api.reportPost(id, reason) : kind === 'comment' ? this.api.reportComment(id, reason) : this.api.reportMessage(id, reason)),
+      'Report sent.',
     );
   }
   async follow(view: CommunityView, show: (v: CommunityView) => void): Promise<void> {
@@ -106,6 +157,22 @@ export class Desk {
     show(next);
     this.api.forget();
     await this.refreshSite();
+  }
+  async logout(): Promise<void> {
+    const host = this.session.instance();
+    // The token is dropped here even if the instance can't be told.
+    await this.api.logout().catch(() => null);
+    this.forgetLogin(host);
+    this.say('Logged out.');
+  }
+  /** Drops the login kept for an instance. The page then asks for the site details again, as a guest. */
+  forgetLogin(host: string): void {
+    this.session.setToken(host, null);
+    if (host !== this.session.instance()) return;
+    this.session.site.update((site) => site && { ...site, my_user: undefined });
+    this.session.unread.set({ replies: 0, mentions: 0, private_messages: 0 });
+    this.session.reports.set(0);
+    this.api.forget();
   }
   async refreshSite(): Promise<void> {
     const host = this.session.instance();
@@ -127,6 +194,13 @@ export class Desk {
     const host = this.session.instance();
     const unread = await this.api.unread().catch(() => null);
     if (unread && host === this.session.instance()) this.session.unread.set(unread);
+    await this.refreshReports();
+  }
+  async refreshReports(): Promise<void> {
+    if (!this.session.moderator()) return;
+    const host = this.session.instance();
+    const reports = await this.api.reportCount().catch(() => null);
+    if (reports !== null && host === this.session.instance()) this.session.reports.set(reports);
   }
   async copy(text: string, done: string): Promise<void> {
     try {

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
+import { Bench } from '../core/bench';
 import { Desk } from '../core/desk';
 import type { CommentView } from '../core/models';
 import { Session } from '../core/session';
@@ -33,6 +34,7 @@ import { Vote } from './vote';
         @if (v.creator.id === v.post.creator_id) { <span class="border border-edge px-1 text-xs">author</span> }
         @if (v.comment.distinguished || v.creator_is_moderator) { <span class="border border-oxblood px-1 text-xs text-oxblood">moderator</span> }
         @if (v.creator_is_admin) { <span class="border border-oxblood px-1 text-xs text-oxblood">admin</span> }
+        @if (v.creator_banned_from_community || v.creator.banned) { <span class="border border-oxblood px-1 text-xs text-oxblood">banned</span> }
         @if (v.creator.bot_account) { <span class="border border-edge px-1 text-xs">bot</span> }
         <app-when [iso]="v.comment.published" />
         @if (v.comment.updated) { <i>(edited)</i> }
@@ -62,6 +64,12 @@ import { Vote } from './vote';
               <button type="button" class="tool" (click)="erase()">{{ v.comment.deleted ? 'Restore' : 'Delete' }}</button>
             } @else {
               <button type="button" class="tool" (click)="desk.report('comment', v.comment.id)">Report</button>
+              @if (session.loggedIn()) { <button type="button" class="tool" (click)="desk.blockPerson(v.creator)">Block author</button> }
+            }
+            @if (session.canModerate(v.community.id)) {
+              <button type="button" class="tool" (click)="bench.removeComment(v, show)">{{ v.comment.removed ? 'Put back' : 'Remove' }}</button>
+              @if (mine()) { <button type="button" class="tool" (click)="bench.distinguish(v, show)">{{ v.comment.distinguished ? 'Speak as yourself' : 'Speak as moderator' }}</button> }
+              @else { <button type="button" class="tool" (click)="ban()">{{ v.creator_banned_from_community ? 'Lift ban' : 'Ban author' }}</button> }
             }
           }
           <button type="button" class="tool" [attr.aria-expanded]="more()" (click)="more.set(!more())">{{ more() ? 'Less' : 'More' }}</button>
@@ -91,6 +99,7 @@ import { Vote } from './vote';
 export class CommentItem {
   protected readonly session = inject(Session);
   protected readonly desk = inject(Desk);
+  protected readonly bench = inject(Bench);
   private readonly api = inject(Api);
 
   /** Give either a tree node (in a thread) or a lone comment. */
@@ -110,7 +119,10 @@ export class CommentItem {
     const node = this.node();
     return node ? Math.max(countNodes(node.children), node.view.counts.child_count) : 0;
   });
-  protected readonly open = signal(true);
+  protected readonly open = linkedSignal({
+    source: () => this.view().creator.bot_account && this.session.settings()?.collapse_bot_comments === true && !this.standalone(),
+    computation: (folded) => !folded,
+  });
   protected readonly more = signal(false);
   protected readonly replying = signal(false);
   protected readonly editing = signal(false);
@@ -138,6 +150,11 @@ export class CommentItem {
     if (!made) return;
     this.editing.set(false);
     this.changed.emit(made);
+  }
+  protected async ban(): Promise<void> {
+    const v = this.view();
+    const banned = await this.bench.ban(v.creator, v.community, !!v.creator_banned_from_community);
+    if (banned !== null) this.show({ ...this.view(), creator_banned_from_community: banned });
   }
   protected async erase(): Promise<void> {
     const { id, deleted } = this.view().comment;

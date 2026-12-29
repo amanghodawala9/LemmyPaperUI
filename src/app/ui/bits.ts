@@ -70,11 +70,12 @@ export class CommunityLink {
     } @else { {{ name().charAt(0).toUpperCase() }} }`,
 })
 export class Seal {
+  private readonly session = inject(Session);
   readonly image = input<string>();
   readonly name = input.required<string>();
   readonly size = input(3);
   protected failed = false;
-  protected readonly src = computed(() => sized(this.image(), 128));
+  protected readonly src = computed(() => (this.session.avatars() ? sized(this.image(), 128) : null));
 }
 
 /** A printer's flower between sections. */
