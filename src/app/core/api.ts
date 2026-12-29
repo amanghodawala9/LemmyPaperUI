@@ -83,7 +83,9 @@ export class Api {
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(data);
     }
-    const res = await this.fetch(url, { method, headers, body, signal });
+    // Lemmy lets browsers keep a guest's answers for a minute, without saying that they depend on the
+    // login. Members must skip that cache, or a fresh login is answered as if it were a guest.
+    const res = await this.fetch(url, { method, headers, body, signal, cache: token ? 'no-store' : 'default' });
     return this.read<T>(res);
   }
   private async fetch(url: URL, init: RequestInit): Promise<Response> {

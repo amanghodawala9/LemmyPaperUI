@@ -176,17 +176,20 @@ export class Desk {
   }
   async refreshSite(): Promise<void> {
     const host = this.session.instance();
+    const token = this.session.token();
+    // An answer asked for before a login or logout says nothing about the login held now.
+    const current = () => host === this.session.instance() && token === this.session.token();
     try {
       const site = await this.api.site();
-      if (host !== this.session.instance()) return;
+      if (!current()) return;
       this.session.site.set(site);
       this.session.siteError.set(null);
-      if (this.session.token() && !site.my_user) {
+      if (token && !site.my_user) {
         this.session.setToken(host, null);
         this.say('Your login has expired. Please log in again.', true);
       }
     } catch (e) {
-      if (host === this.session.instance()) this.session.siteError.set(messageOf(e));
+      if (current()) this.session.siteError.set(messageOf(e));
     }
   }
   async refreshUnread(): Promise<void> {
