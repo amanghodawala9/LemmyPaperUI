@@ -127,7 +127,8 @@ export class CommentItem {
   protected readonly replying = signal(false);
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
-  protected readonly loading = signal(false);
+  /** Ends when the thread answers with a fresh view, whether or not the replies came. */
+  protected readonly loading = linkedSignal({ source: this.view, computation: () => false });
   protected readonly show = (v: CommentView) => this.changed.emit(v);
 
   protected async startReply(): Promise<void> {

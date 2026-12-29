@@ -67,7 +67,7 @@ import { CountPipe } from '../ui/bits';
             </select>
           </label>
           </div>
-          <a class="tool -mr-2 text-ink" [class.lg:hidden]="name()" [routerLink]="session.to('submit')" [queryParams]="name() ? { c: name() } : {}"><app-icon name="pen" /><span>Write<span class="max-sm:sr-only"> a post</span></span></a>
+          <a class="btn btn-ink my-1.5" [class.lg:hidden]="name()" [routerLink]="session.to('submit')" [queryParams]="name() ? { c: name() } : {}"><app-icon name="pen" />Write a post</a>
         </div>
 
         @if (hidden()) {

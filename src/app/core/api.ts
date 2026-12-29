@@ -10,8 +10,9 @@ import { Session } from './session';
 type Params = Record<string, string | number | boolean | undefined>;
 
 export class ApiError extends Error {
-  constructor(readonly code: string, readonly status: number) {
-    super(explain(code, status));
+  /** `said` is the instance's own wording, for answers that carry no code we know. */
+  constructor(readonly code: string, readonly status: number, said = '') {
+    super(said ? `The instance refused: ${said.replace(/\.$/, '')}.` : explain(code, status));
   }
 }
 const MESSAGES: Record<string, string> = {
@@ -55,6 +56,8 @@ const MESSAGES: Record<string, string> = {
   too_many_items: 'There is too much in that file for this instance to take at once.',
   offline: 'The instance didn’t answer. Check your connection, or try again shortly.',
   timeout: 'The instance took too long to answer. Try again shortly.',
+  upload_cut_off: 'Your picture didn’t get through. It may be too large for this instance, or the connection dropped.',
+  upload_timeout: 'Your picture took too long to send. Try a smaller one, or a faster connection.',
 };
 function explain(code: string, status: number): string {
   if (MESSAGES[code]) return MESSAGES[code];
@@ -88,9 +91,9 @@ export class Api {
     const res = await this.fetch(url, { method, headers, body, signal, cache: token ? 'no-store' : 'default' });
     return this.read<T>(res);
   }
-  private async fetch(url: URL, init: RequestInit): Promise<Response> {
+  private async fetch(url: URL, init: RequestInit, wait = 25_000): Promise<Response> {
     const once = () => {
-      const timeout = AbortSignal.timeout(25000);
+      const timeout = AbortSignal.timeout(wait);
       return fetch(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
     };
     try {
@@ -262,21 +265,30 @@ export class Api {
   /** Stores an image on the instance's pict-rs and returns its address. */
   async upload(file: File): Promise<string> {
     const host = this.session.instance();
-    const form = new FormData();
-    form.append('images[]', file);
-    const res = await this.fetch(new URL(`https://${host}/pictrs/image`), {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${this.session.token()}` },
-      body: form,
+    const body = new FormData();
+    body.append('images[]', file);
+    // The wait covers sending the file too, and a photo on a slow line takes minutes.
+    const res = await this.pictures('', { method: 'POST', body }, 5 * 60_000).catch((e: unknown) => {
+      // Proxies turn large files away without the headers that would let a browser read why.
+      if (e instanceof ApiError && e.status === 0) throw new ApiError(e.code === 'timeout' ? 'upload_timeout' : 'upload_cut_off', 0);
+      throw e;
     });
-    const out = await this.read<{ files?: { file: string }[] }>(res);
-    if (!out.files?.length) throw new ApiError('', res.status);
+    const out = (await res.json().catch(() => null)) as { files?: { file: string }[] | null; msg?: string; error?: string } | null;
+    if (!res.ok || !out?.files?.length) throw new ApiError(out?.error ?? '', res.status, out?.msg);
     return `https://${host}/pictrs/image/${out.files[0].file}`;
   }
+  /** Calls the instance's picture store, which wants the login for everything but reading. */
+  private async pictures(path: string, init: RequestInit, wait?: number): Promise<Response> {
+    const url = new URL(`https://${this.session.instance()}/pictrs/image${path}`);
+    const res = await this.fetch(url, { ...init, headers: { Authorization: `Bearer ${this.session.token()}` } }, wait);
+    // Lemmy calls a stale login an incorrect one; no password was typed here.
+    if (res.status === 401) throw new ApiError('not_logged_in', 401);
+    return res;
+  }
   uploadUrl = (alias: string) => `https://${this.session.instance()}/pictrs/image/${alias}`;
-  /** The delete token is the permission here; pict-rs answers without a body. */
+  /** Lemmy answers without a body. */
   async deleteUpload(alias: string, token: string): Promise<true> {
-    const res = await this.fetch(new URL(`https://${this.session.instance()}/pictrs/image/delete/${token}/${alias}`), { method: 'GET' });
+    const res = await this.pictures(`/delete/${token}/${alias}`, { method: 'GET' });
     if (!res.ok) throw new ApiError('', res.status);
     return true;
   }
