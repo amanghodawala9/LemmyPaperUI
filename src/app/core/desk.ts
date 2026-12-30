@@ -6,6 +6,13 @@ import { Session } from './session';
 import { currentSettings, voteSettings } from './settings';
 import { handle, withVote } from './util';
 
+export interface Slip {
+  text: string;
+  bad: boolean;
+  /** Takes back the action the slip reports. */
+  undo?: () => unknown;
+}
+
 export interface Question {
   title: string;
   text?: string;
@@ -25,7 +32,7 @@ export class Desk {
   private readonly session = inject(Session);
   private readonly router = inject(Router);
 
-  readonly slip = signal<{ text: string; bad: boolean } | null>(null);
+  readonly slip = signal<Slip | null>(null);
   readonly question = signal<Question | null>(null);
   private answerWith: ((value: string | null) => void) | null = null;
   private timer = 0;
@@ -33,10 +40,26 @@ export class Desk {
   chosen = '';
   private saving: Promise<unknown> = Promise.resolve();
 
-  say(text: string, bad = false): void {
+  /** Shows a slip. With `undo`, it carries an Undo button and stays up a little longer. */
+  say(text: string, bad = false, undo?: () => unknown): void {
+    this.slip.set({ text, bad, undo });
+    this.release();
+  }
+  /** Takes back what the slip reported. */
+  undo(): void {
+    const undo = this.slip()?.undo;
     clearTimeout(this.timer);
-    this.slip.set({ text, bad });
-    this.timer = window.setTimeout(() => this.slip.set(null), bad ? 9000 : 5000);
+    this.slip.set(null);
+    undo?.();
+  }
+  /** Keeps the slip up while the pointer or keyboard is on it. */
+  hold(): void {
+    clearTimeout(this.timer);
+  }
+  release(): void {
+    clearTimeout(this.timer);
+    const slip = this.slip();
+    if (slip) this.timer = window.setTimeout(() => this.slip.set(null), slip.bad ? 9000 : slip.undo ? 8000 : 5000);
   }
   /** Resolves with the typed text ('' if none was asked for), or null when dismissed. */
   ask(question: Question): Promise<string | null> {
@@ -96,14 +119,20 @@ export class Desk {
   async hidePost(view: PostView, show: (v: PostView) => void): Promise<void> {
     if (!(await this.member())) return;
     const hidden = !view.hidden;
-    if (await this.attempt(() => this.api.hidePost(view.post.id, hidden), hidden ? 'Hidden from your lists.' : 'Back in your lists.')) {
-      show({ ...view, hidden });
+    if (await this.attempt(() => this.api.hidePost(view.post.id, hidden))) {
+      const next = { ...view, hidden };
+      show(next);
+      this.say(hidden ? 'Hidden from your lists.' : 'Back in your lists.', false, () => this.hidePost(next, show));
     }
   }
   async readPost(view: PostView, show: (v: PostView) => void): Promise<void> {
     if (!(await this.member())) return;
     const read = !view.read;
-    if (await this.attempt(() => this.api.readPost(view.post.id, read))) show({ ...view, read });
+    if (await this.attempt(() => this.api.readPost(view.post.id, read))) {
+      const next = { ...view, read };
+      show(next);
+      this.say(read ? 'Marked as read.' : 'Marked as unread.', false, () => this.readPost(next, show));
+    }
   }
   /** Resolves true once the person is blocked. */
   async blockPerson(person: Person): Promise<boolean> {
@@ -113,10 +142,16 @@ export class Desk {
       text: 'You won’t see what they write. You can undo this in Settings.',
       confirm: 'Block',
     });
-    if (yes === null || !(await this.attempt(() => this.api.blockPerson(person.id, true), 'Blocked.'))) return false;
+    if (yes === null || !(await this.attempt(() => this.api.blockPerson(person.id, true)))) return false;
+    this.say(`Blocked @${handle(person)}.`, false, () => this.unblockPerson(person));
     this.api.forget();
     await this.refreshSite();
     return true;
+  }
+  async unblockPerson(person: Person): Promise<void> {
+    if (!(await this.attempt(() => this.api.blockPerson(person.id, false), `Unblocked @${handle(person)}.`))) return;
+    this.api.forget();
+    await this.refreshSite();
   }
   /** Saves account settings, in the order they were changed. The page shows them at once. */
   saveSettings(patch: UserSettings, done?: string): Promise<boolean> {

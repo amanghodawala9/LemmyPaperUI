@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, forwardRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Bench } from '../core/bench';
 import { Desk } from '../core/desk';
 import type { CommentView } from '../core/models';
+import { PrefsStore } from '../core/prefs';
+import { isNewer } from '../core/seen';
 import { Session } from '../core/session';
 import { CommentNode, countNodes } from '../core/util';
 import { CommunityLink, PersonLink, PluralPipe, When } from './bits';
@@ -20,7 +22,7 @@ import { Vote } from './vote';
   host: { class: 'block' },
   template: `
     @let v = view();
-    <article [attr.aria-label]="'Comment by ' + v.creator.name" [class]="target() ? 'border-l-3 border-oxblood pl-3' : ''">
+    <article #entry tabindex="-1" [attr.data-entry]="depth() === 0 && !standalone() ? 'top' : ''" [attr.aria-label]="'Comment by ' + v.creator.name" [class]="target() ? 'border-l-3 border-oxblood pl-3' : ''" (keydown)="key($event)">
       @if (standalone()) {
         <p class="meta pt-4">
           <i>On</i>&ngsp;<a class="link text-ink" [routerLink]="session.to('post', v.post.id)">{{ v.post.name }}</a>&ngsp;<i>in</i>&ngsp;<app-community [community]="v.community" />
@@ -28,7 +30,7 @@ import { Vote } from './vote';
       }
       <header class="meta flex flex-wrap items-center gap-x-2">
         @if (!standalone()) {
-          <button type="button" class="tool -ml-2 font-type text-base" [attr.aria-expanded]="open()" [attr.aria-label]="open() ? 'Fold this thread' : 'Unfold this thread'" (click)="open.set(!open())">{{ open() ? '[–]' : '[+]' }}</button>
+          <button #fold type="button" class="tool -ml-2 font-type text-base" [attr.aria-expanded]="open()" [attr.aria-label]="open() ? 'Fold this thread' : 'Unfold this thread'" (click)="open.set(!open())">{{ open() ? '[–]' : '[+]' }}</button>
         }
         <app-person class="font-semibold text-ink" [person]="v.creator" />
         @if (v.creator.id === v.post.creator_id) { <span class="border border-edge px-1 text-xs">author</span> }
@@ -36,6 +38,7 @@ import { Vote } from './vote';
         @if (v.creator_is_admin) { <span class="border border-oxblood px-1 text-xs text-oxblood">admin</span> }
         @if (v.creator_banned_from_community || v.creator.banned) { <span class="border border-oxblood px-1 text-xs text-oxblood">banned</span> }
         @if (v.creator.bot_account) { <span class="border border-edge px-1 text-xs">bot</span> }
+        @if (fresh()) { <span class="bg-oxblood px-1 text-xs text-sheet">new<span class="sr-only"> since your last visit</span></span> }
         <app-when [iso]="v.comment.published" />
         @if (v.comment.updated) { <i>(edited)</i> }
         @if (!open() && replies()) { <i>{{ replies() | plural: 'reply' : 'replies' }} folded away</i> }
@@ -82,9 +85,13 @@ import { Vote } from './vote';
 
     @if (open() && node(); as n) {
       @if (n.children.length || n.missing) {
-        <div class="mt-1 space-y-3 border-l border-rule pl-2 sm:pl-5" [class.ml-1]="depth() < 6" [class.max-sm:border-l-0]="depth() > 5" [class.max-sm:pl-0]="depth() > 5">
+        <div class="relative mt-1 space-y-3 border-l border-rule pl-2 sm:pl-5" [class.ml-1]="depth() < 6" [class.max-sm:border-l-0]="depth() > 5" [class.max-sm:pl-0]="depth() > 5">
+          <!-- The thread's line folds it, like the [–] above. Kept out of the tab order, which has that button. -->
+          <button type="button" class="group absolute inset-y-0 -left-3 w-[calc(0.75rem+3px)]" [class.max-sm:hidden]="depth() > 5" tabindex="-1" aria-hidden="true" [title]="'Fold the thread under ' + v.creator.name" (click)="foldFromLine()">
+            <span class="absolute inset-y-0 left-3 w-px group-hover:w-0.5 group-hover:bg-ink"></span>
+          </button>
           @for (child of n.children; track child.view.comment.id) {
-            <app-comment [node]="child" [depth]="depth() + 1" [focus]="focus()" (changed)="changed.emit($event)" (added)="added.emit($event)" (unfold)="unfold.emit($event)" />
+            <app-comment [node]="child" [depth]="depth() + 1" [focus]="focus()" [since]="since()" (changed)="changed.emit($event)" (added)="added.emit($event)" (unfold)="unfold.emit($event)" />
           }
           @if (n.missing) {
             <button type="button" class="tool text-left whitespace-normal italic" [disabled]="loading()" (click)="loading.set(true); unfold.emit(v.comment.id)">
@@ -107,6 +114,8 @@ export class CommentItem {
   readonly single = input<CommentView>();
   readonly depth = input(0);
   readonly focus = input<number>();
+  /** When the reader last opened the thread; comments after it are marked new. */
+  readonly since = input<string>();
   readonly changed = output<CommentView>();
   readonly added = output<CommentView>();
   readonly unfold = output<number>();
@@ -115,6 +124,10 @@ export class CommentItem {
   protected readonly standalone = computed(() => !this.node());
   protected readonly target = computed(() => this.focus() === this.view().comment.id);
   protected readonly mine = computed(() => this.view().creator.id === this.session.myId());
+  protected readonly fresh = computed(() => !this.mine() && isNewer(this.view().comment.published, this.since()));
+  private readonly prefs = inject(PrefsStore);
+  private readonly entry = viewChild.required<ElementRef<HTMLElement>>('entry');
+  private readonly fold = viewChild<ElementRef<HTMLButtonElement>>('fold');
   protected readonly replies = computed(() => {
     const node = this.node();
     return node ? Math.max(countNodes(node.children), node.view.counts.child_count) : 0;
@@ -131,6 +144,20 @@ export class CommentItem {
   protected readonly loading = linkedSignal({ source: this.view, computation: () => false });
   protected readonly show = (v: CommentView) => this.changed.emit(v);
 
+  /** X folds or unfolds the comment that has the keyboard's attention. */
+  protected key(event: KeyboardEvent): void {
+    if (event.target !== event.currentTarget || this.standalone() || !this.prefs.value().shortcuts) return;
+    if (event.key !== 'x' || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    this.open.set(!this.open());
+  }
+  /** Folding from far down the line: bring the folded comment back into view. */
+  protected foldFromLine(): void {
+    this.open.set(false);
+    const entry = this.entry().nativeElement;
+    if (entry.getBoundingClientRect().top < 0) entry.scrollIntoView({ block: 'start' });
+    this.fold()?.nativeElement.focus({ preventScroll: true });
+  }
   protected async startReply(): Promise<void> {
     if (this.replying()) this.replying.set(false);
     else if (await this.desk.member()) this.replying.set(true);
@@ -164,6 +191,8 @@ export class CommentItem {
       if (yes === null) return;
     }
     const made = await this.desk.attempt(() => this.api.deleteComment(id, !deleted));
-    if (made) this.changed.emit(made);
+    if (!made) return;
+    this.changed.emit(made);
+    this.desk.say(deleted ? 'Comment restored.' : 'Comment deleted.', false, () => this.erase());
   }
 }
