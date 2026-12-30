@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Api } from '../core/api';
 import { Desk } from '../core/desk';
 import { excerpt } from '../core/markdown';
 import type { PostView } from '../core/models';
@@ -76,7 +75,6 @@ import { Vote } from './vote';
 })
 export class PostItem {
   protected readonly session = inject(Session);
-  private readonly api = inject(Api);
   protected readonly desk = inject(Desk);
   protected readonly prefs = inject(PrefsStore);
   readonly view = input.required<PostView>();
@@ -106,8 +104,5 @@ export class PostItem {
     const { thumbnail_url, url } = this.view().post;
     return sized(thumbnail_url ?? (this.media() === 'image' ? url : undefined), 256);
   });
-  protected readonly show = (v: PostView) => {
-    this.api.patch(v);
-    this.changed.emit(v);
-  };
+  protected readonly show = (v: PostView) => this.changed.emit(v);
 }

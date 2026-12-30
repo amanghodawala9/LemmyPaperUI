@@ -110,7 +110,6 @@ export class DataSettings {
     const ok = await this.desk.attempt(() => this.api.importSettings(data), 'Imported. Subscriptions may take a few minutes to appear.');
     this.busy.set(false);
     if (!ok) return;
-    this.api.forget();
     this.desk.refreshSite();
   }
   protected async erase({ local_image: { pictrs_alias, pictrs_delete_token } }: UploadView): Promise<void> {

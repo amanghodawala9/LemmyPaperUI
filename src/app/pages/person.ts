@@ -150,14 +150,12 @@ export class PersonPage {
     const was = this.homeBlocked();
     if (!was && (await this.desk.ask({ title: `Block all of ${this.home()}?`, text: 'Posts from its communities won’t appear in your lists. You can undo this in Settings.', confirm: 'Block' })) === null) return;
     if (!(await this.desk.attempt(() => this.api.blockInstance(id, !was), was ? 'Unblocked.' : 'Blocked.'))) return;
-    this.api.forget();
     await this.desk.refreshSite();
   }
   protected async block(id: number): Promise<void> {
     const was = this.blocked();
     const ok = await this.desk.attempt(() => this.api.blockPerson(id, !was), was ? 'Unblocked.' : 'Blocked. You won’t see what they write.');
     if (!ok) return;
-    this.api.forget();
     await this.desk.refreshSite();
   }
   protected async message(id: number, text: string): Promise<void> {
