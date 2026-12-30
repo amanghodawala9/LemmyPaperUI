@@ -2,7 +2,7 @@ import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import sub from 'markdown-it-sub';
 import sup from 'markdown-it-sup';
-import { safeUrl } from './util';
+import { safeUrl, tidyUrl } from './util';
 
 export type MarkdownEnv = {
   host: string;
@@ -103,15 +103,22 @@ export function internalLink(href: string, env: MarkdownEnv): string | null {
   return item ? inside(env.host, item[1], item[2]) : null;
 }
 
+/** Completes links written without https:// or a host, which the browser would otherwise look for on this site. */
+function absolute(href: string, host: string): string {
+  const url = tidyUrl(href);
+  if (url.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
+  return URL.canParse(url, `https://${host}`) ? new URL(url, `https://${host}`).href : url;
+}
+
 md.renderer.rules['link_open'] = (tokens, i, options, rawEnv, self) => {
   const env = rawEnv as unknown as MarkdownEnv;
   const token = tokens[i];
-  const href = String(token.attrGet('href') ?? '');
+  const href = absolute(String(token.attrGet('href') ?? ''), env.host);
   if (!href.startsWith('#/')) {
     const local = internalLink(href, env);
     if (local) token.attrSet('href', local);
     else {
-      if (href.startsWith('/')) token.attrSet('href', `https://${env.host}${href}`);
+      token.attrSet('href', href);
       if (!env.sameTab) token.attrSet('target', '_blank');
       token.attrSet('rel', 'noopener noreferrer nofollow');
     }

@@ -23,6 +23,16 @@ describe('markdown', () => {
     expect(html('https://lemmy.ml/post/12')).toContain('href="https://lemmy.ml/post/12" target="_blank"');
     expect(html('https://youtube.com/c/books')).toContain('href="https://youtube.com/c/books"');
   });
+  it('completes links written without https://', () => {
+    expect(html('[a](arch-atomic.org)')).toContain('href="https://arch-atomic.org" target="_blank"');
+    expect(html('[a](example.com:8080/x?y=1#z)')).toContain('href="https://example.com:8080/x?y=1#z"');
+    expect(html('[a](//example.com/x)')).toContain('href="https://example.com/x"');
+    expect(html('[a](lemmy.ml/c/books)')).toContain('href="#/lemmy.world/c/books@lemmy.ml"');
+    expect(html('[a](/modlog)')).toContain('href="https://lemmy.world/modlog"');
+    expect(html('[a](modlog)')).toContain('href="https://lemmy.world/modlog"');
+    expect(html('[a](mailto:ann@example.com)')).toContain('href="mailto:ann@example.com"');
+    expect(html('[a](#top)')).toContain('href="#top"');
+  });
   it('sets spoilers, including nested and unclosed ones', () => {
     const out = html('::: spoiler The *end*\nHe **did** it\n\n::: spoiler Why\nMoney\n:::\n:::\nafter');
     expect(out).toContain('<summary>The <em>end</em></summary>');
