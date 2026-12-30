@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, messageOf } from '../core/api';
 import { Bench } from '../core/bench';
@@ -6,6 +6,7 @@ import { Desk } from '../core/desk';
 import { COMMENT_SORTS, CommentView, PostView } from '../core/models';
 import { pageTitle } from '../core/page';
 import { PrefsStore } from '../core/prefs';
+import { Seen, isNewer } from '../core/seen';
 import { Session } from '../core/session';
 import { buildTree, hostOf, mediaOf, safeUrl, sized } from '../core/util';
 import { Blank, CommunityLink, Fleuron, PersonLink, PluralPipe, Waiting, When } from '../ui/bits';
@@ -115,7 +116,7 @@ import { Vote } from '../ui/vote';
 
           <section aria-labelledby="talk">
             <div class="flex flex-wrap items-baseline justify-between gap-x-6">
-              <h2 id="talk" class="press text-2xl">{{ v.counts.comments | plural: 'comment' }}</h2>
+              <h2 id="talk" class="press text-2xl">{{ v.counts.comments | plural: 'comment' }}@if (fresh(); as f) {<span class="ml-3 font-text text-base text-oxblood italic">{{ f }} new since your last visit</span>}</h2>
               <label class="meta flex items-center gap-2">
                 Sorted by
                 <select #s class="choice text-ink" (change)="order.set(s.value)">
@@ -137,7 +138,7 @@ import { Vote } from '../ui/vote';
             @if (thread.hasValue()) {
               <div class="space-y-6">
                 @for (node of tree(); track node.view.comment.id) {
-                  <app-comment [node]="node" [focus]="focus()" (changed)="changed($event)" (added)="added($event)" (unfold)="unfold($event)" />
+                  <app-comment [node]="node" [focus]="focus()" [since]="since()" (changed)="changed($event)" (added)="added($event)" (unfold)="unfold($event)" />
                 } @empty {
                   <p class="py-8 text-center text-pencil italic">No one has written in the margins yet.</p>
                 }
@@ -221,8 +222,28 @@ export class PostPage {
   protected readonly mine = computed(() => this.view()?.creator.id === this.session.myId());
   protected readonly veiled = computed(() => !!this.view()?.post.nsfw && this.session.veil() && !this.unveiled());
 
+  private readonly seen = inject(Seen);
+  /** When the reader last opened this thread here, before this visit. */
+  protected readonly since = signal<string | undefined>(undefined);
+  /** Comments in this thread written since then, by other people. */
+  protected readonly fresh = computed(() => {
+    const since = this.since();
+    const me = this.session.myId();
+    return since ? this.comments().filter((c) => c.creator.id !== me && isNewer(c.comment.published, since)).length : 0;
+  });
+  private visited = 0;
+
   constructor() {
     pageTitle(() => this.view()?.post.name);
+    effect(() => {
+      const v = this.view();
+      if (!v || this.visited === v.post.id) return;
+      this.visited = v.post.id;
+      untracked(() => {
+        this.since.set(this.seen.get(v.post.id)?.at);
+        this.seen.mark(v.post.id, v.counts.comments);
+      });
+    });
   }
   protected readonly show = (post_view: PostView) => {
     this.detail.update((d) => d && { ...d, post_view });
@@ -238,7 +259,11 @@ export class PostPage {
       ...(list ?? []).map((c) => (c.comment.id === parentId ? { ...c, counts: { ...c.counts, child_count: c.counts.child_count + 1 } } : c)),
     ]);
     const v = this.view();
-    if (v) this.show({ ...v, counts: { ...v.counts, comments: v.counts.comments + 1 } });
+    if (v) {
+      this.show({ ...v, counts: { ...v.counts, comments: v.counts.comments + 1 } });
+      // The reader's own comment is not news to them on the next visit.
+      this.seen.addOwn(v.post.id);
+    }
   }
   protected async unfold(parent_id: number): Promise<void> {
     const more = await this.desk.attempt(() => this.api.comments({ post_id: Number(this.id()), sort: this.order(), parent_id }));
@@ -275,6 +300,7 @@ export class PostPage {
     if (!made) return;
     this.show(made);
     this.api.forget();
+    this.desk.say(deleted ? 'Post restored.' : 'Post deleted.', false, () => this.erase());
   }
 }
 

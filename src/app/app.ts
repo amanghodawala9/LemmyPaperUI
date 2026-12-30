@@ -62,8 +62,9 @@ import { TypePicker } from './ui/type-picker';
 
     <div class="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4 max-md:bottom-[calc(var(--dock)+1rem)]" role="status" aria-live="polite">
       @if (desk.slip(); as s) {
-        <p class="card pointer-events-auto flex max-w-md items-center gap-3 py-2" [class.border-oxblood]="s.bad">
+        <p class="card pointer-events-auto flex max-w-md items-center gap-3 py-2" [class.border-oxblood]="s.bad" (pointerenter)="desk.hold()" (pointerleave)="desk.release()" (focusin)="desk.hold()" (focusout)="desk.release()">
           <span>{{ s.text }}</span>
+          @if (s.undo) { <button type="button" class="tool font-semibold text-ink underline underline-offset-4" (click)="desk.undo()">Undo</button> }
           <button type="button" class="tool -mr-3 justify-center" aria-label="Dismiss" (click)="desk.slip.set(null)"><app-icon name="close" /></button>
         </p>
       }
@@ -181,11 +182,27 @@ export class App {
       event.preventDefault();
       this.router.navigate(this.session.to('search')).then(() => this.until(() => document.getElementById('q'), (el) => el.focus()));
     } else if (event.key === 'j' || event.key === 'k') {
-      const entries = [...document.querySelectorAll<HTMLElement>('[data-entry]')];
-      const at = entries.indexOf(document.activeElement as HTMLElement);
-      const next = entries[at < 0 ? 0 : at + (event.key === 'j' ? 1 : -1)];
-      next?.focus({ preventScroll: true });
-      next?.scrollIntoView({ block: 'center' });
+      this.step('[data-entry]', event.key === 'j');
+    } else if (event.key === 'J' || event.key === 'K') {
+      // Shift: from one top-level comment to the next, past all the replies.
+      this.step('[data-entry="top"]', event.key === 'J');
     }
+  }
+  /** Moves the keyboard to the next or previous entry: a post, a community, a person or a comment. */
+  private step(selector: string, down: boolean): void {
+    const entries = [...document.querySelectorAll<HTMLElement>(selector)];
+    const active = document.activeElement as HTMLElement | null;
+    const at = active ? entries.findIndex((e) => e === active || e.contains(active)) : -1;
+    let next: HTMLElement | undefined;
+    if (at >= 0) next = entries[at + (down ? 1 : -1)];
+    else if (active && active !== document.body && active !== this.main().nativeElement) {
+      // Somewhere between entries, such as a reply's button: go on from there.
+      const after = (e: HTMLElement) => !!(active.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
+      next = down ? entries.find(after) : [...entries].reverse().find((e) => !after(e) && !e.contains(active));
+    } else next = entries[0];
+    if (!next) return;
+    next.focus({ preventScroll: true });
+    // A long comment is read from its top; a short entry sits in the middle of the screen.
+    next.scrollIntoView({ block: next.offsetHeight > innerHeight / 2 ? 'start' : 'center' });
   }
 }

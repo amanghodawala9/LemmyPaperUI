@@ -5,6 +5,7 @@ import { Desk } from '../core/desk';
 import { excerpt } from '../core/markdown';
 import type { PostView } from '../core/models';
 import { PrefsStore } from '../core/prefs';
+import { Seen } from '../core/seen';
 import { Session } from '../core/session';
 import { hostOf, mediaOf, safeUrl, sized } from '../core/util';
 import { CommunityLink, CountPipe, PersonLink, When } from './bits';
@@ -54,7 +55,7 @@ import { Vote } from './vote';
       }
       <div class="col-start-1 -ml-2 flex flex-wrap items-center max-sm:col-span-2 sm:gap-x-2 sm:self-start">
         <app-vote [split]="true" [counts]="v.counts" [mine]="v.my_vote" (vote)="desk.votePost(v, $event, show)" />
-        <a class="tool" [routerLink]="link()"><app-icon name="comment" />{{ v.counts.comments | count }}<span class="max-sm:sr-only">{{ v.counts.comments === 1 ? 'comment' : 'comments' }}</span></a>
+        <a class="tool" [routerLink]="link()"><app-icon name="comment" />{{ v.counts.comments | count }}<span class="max-sm:sr-only">{{ v.counts.comments === 1 ? 'comment' : 'comments' }}</span>@if (fresh(); as f) {<b class="text-oxblood"><span aria-hidden="true">· </span>{{ f | count }} new<span class="sr-only"> since you last read it</span></b>}</a>
         <button type="button" class="tool" [attr.aria-pressed]="v.saved" (click)="desk.savePost(v, show)">
           <app-icon name="bookmark" [solid]="v.saved" /><span class="max-sm:sr-only">{{ v.saved ? 'Saved' : 'Save' }}</span>
         </button>
@@ -82,7 +83,10 @@ export class PostItem {
   readonly showCommunity = input(true);
   readonly changed = output<PostView>();
 
+  private readonly seen = inject(Seen);
   protected readonly link = computed(() => this.session.to('post', this.view().post.id));
+  /** Comments written since the reader last opened the thread. */
+  protected readonly fresh = computed(() => this.seen.fresh(this.view()));
   protected readonly media = computed(() => mediaOf(this.view().post));
   protected readonly url = computed(() => safeUrl(this.view().post.url));
   protected readonly domain = computed(() => (this.media() === 'link' ? hostOf(this.view().post.url) : ''));
