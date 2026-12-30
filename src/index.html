@@ -6,17 +6,16 @@
   <base href="./">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="A quiet, paper-like reader for Lemmy.">
+  <!--
+    GitHub Pages can't send headers, so the policy rides in this tag. Scripts come only from this site, so an
+    injected script can't run and read the logins kept in the browser. Lemmy instances and pictures can be anywhere,
+    so those stay open to any https address. Keep scripts in files: an inline <script> would be blocked.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: http: data: blob:; media-src https: http: data: blob:; connect-src 'self' https:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#efe9db">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script>
-    // Apply the saved theme before first paint, so night readers get no white flash.
-    try {
-      var p = JSON.parse(localStorage.getItem('paper.prefs') || '{}'), t = p.theme || 'auto';
-      if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'paper';
-      document.documentElement.dataset.theme = t;
-    } catch (e) {}
-  </script>
+  <script src="theme.js"></script>
 </head>
 <body>
   <app-root></app-root>

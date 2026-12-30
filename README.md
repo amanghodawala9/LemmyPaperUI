@@ -47,6 +47,7 @@ The instance must allow cross-origin requests, which Lemmy does by default.
 
 - It uses Lemmy's v3 API (0.19.x).
 - Logins are stored in the browser's `localStorage`, one per instance, and each is sent only to its own instance.
+- A Content Security Policy in `src/index.html` lets scripts load only from the app's own folder, so an injected script can't run and read those logins. Keep scripts in files (like `public/theme.js`): an inline `<script>` would be blocked. Critical CSS inlining is off for the same reason, since it adds an inline script.
 - Unfinished posts are kept as drafts in the browser's `localStorage`, on that device only, until published or discarded.
 - Settings has two halves. *Reading* is kept in the browser; the other sections are the account's own Lemmy settings, saved on the instance.
 - Moderators can lock, pin, remove, ban, settle reports and edit their communities here. Running an instance (site settings,
