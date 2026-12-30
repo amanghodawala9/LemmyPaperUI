@@ -247,7 +247,6 @@ export class PostPage {
   }
   protected readonly show = (post_view: PostView) => {
     this.detail.update((d) => d && { ...d, post_view });
-    this.api.patch(post_view);
   };
   protected changed(view: CommentView): void {
     this.thread.update((list) => list?.map((c) => (c.comment.id === view.comment.id ? view : c)));
@@ -299,7 +298,6 @@ export class PostPage {
     const made = await this.desk.attempt(() => this.api.deletePost(id, !deleted));
     if (!made) return;
     this.show(made);
-    this.api.forget();
     this.desk.say(deleted ? 'Post restored.' : 'Post deleted.', false, () => this.erase());
   }
 }

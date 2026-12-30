@@ -80,7 +80,6 @@ export class LoginPage {
         return;
       }
       this.session.setToken(host, jwt);
-      this.api.forget();
       await this.desk.refreshSite();
       const back = this.back();
       this.router.navigateByUrl(back?.startsWith(`/${host}`) ? back : `/${host}`, { replaceUrl: true });

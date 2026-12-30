@@ -63,7 +63,6 @@ export class CommunityCard {
     );
     if (!ok) return;
     this.changed.emit({ ...this.view(), blocked: !blocked });
-    this.api.forget();
     this.desk.refreshSite();
   }
 }

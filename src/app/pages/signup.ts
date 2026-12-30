@@ -114,7 +114,6 @@ export class SignupPage {
       });
       if (made.jwt) {
         this.session.setToken(host, made.jwt);
-        this.api.forget();
         await this.desk.refreshSite();
         this.desk.say('Welcome.');
         this.router.navigate(['/', host], { replaceUrl: true });

@@ -144,13 +144,11 @@ export class Desk {
     });
     if (yes === null || !(await this.attempt(() => this.api.blockPerson(person.id, true)))) return false;
     this.say(`Blocked @${handle(person)}.`, false, () => this.unblockPerson(person));
-    this.api.forget();
     await this.refreshSite();
     return true;
   }
   async unblockPerson(person: Person): Promise<void> {
     if (!(await this.attempt(() => this.api.blockPerson(person.id, false), `Unblocked @${handle(person)}.`))) return;
-    this.api.forget();
     await this.refreshSite();
   }
   /** Saves account settings, in the order they were changed. The page shows them at once. */
@@ -165,7 +163,6 @@ export class Desk {
       const votes = voteSettings(this.session.me()?.local_user_view.local_user_vote_display_mode);
       const ok = await this.attempt(() => this.api.saveSettings({ ...votes, ...patch }), done);
       if (!ok && host === this.session.instance()) this.session.patchSettings(before);
-      this.api.forget();
       return !!ok;
     });
     this.saving = work;
@@ -190,7 +187,6 @@ export class Desk {
     const next = await this.attempt(() => this.api.follow(view.community.id, view.subscribed === 'NotSubscribed'));
     if (!next) return;
     show(next);
-    this.api.forget();
     await this.refreshSite();
   }
   async logout(): Promise<void> {
@@ -207,7 +203,6 @@ export class Desk {
     this.session.site.update((site) => site && { ...site, my_user: undefined });
     this.session.unread.set({ replies: 0, mentions: 0, private_messages: 0 });
     this.session.reports.set(0);
-    this.api.forget();
   }
   async refreshSite(): Promise<void> {
     const host = this.session.instance();

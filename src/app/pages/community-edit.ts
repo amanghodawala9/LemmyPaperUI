@@ -137,7 +137,6 @@ export class CommunityEditPage {
     );
     this.busy.set(false);
     if (!made) return;
-    this.api.forget();
     await this.desk.refreshSite();
     this.router.navigate(this.session.to('c', handle(made.community)));
   }
@@ -171,6 +170,5 @@ export class CommunityEditPage {
     const community_view = await this.desk.attempt(() => this.api.deleteCommunity(c.id, !c.deleted), c.deleted ? 'Restored.' : 'Deleted.');
     if (!community_view) return;
     this.old.update((o) => o && { ...o, community_view });
-    this.api.forget();
   }
 }

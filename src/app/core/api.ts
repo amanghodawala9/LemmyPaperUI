@@ -9,6 +9,17 @@ import { Session } from './session';
 
 type Params = Record<string, string | number | boolean | undefined>;
 
+/**
+ * Changes that move posts into, out of or around a listing, or change who is reading it. A patch can't show
+ * those, so the cached listings are dropped and read again.
+ */
+const RESHAPES = new Set([
+  'post/feature', 'post/remove', 'post/delete',
+  'community', 'community/follow', 'community/block', 'community/delete', 'community/ban_user',
+  'user/block', 'site/block', 'user/save_user_settings', 'user/import_settings',
+  'user/register', 'user/login', 'user/logout', 'user/delete_account',
+]);
+
 export class ApiError extends Error {
   /** `said` is the instance's own wording, for answers that carry no code we know. */
   constructor(readonly code: string, readonly status: number, said = '') {
@@ -71,7 +82,7 @@ export const messageOf = (e: unknown): string => (e instanceof Error ? e.message
 @Injectable({ providedIn: 'root' })
 export class Api {
   private readonly session = inject(Session);
-  /** Recently read listings, so that going back is instant. */
+  /** Recently read listings, so that going back is instant. `settle` keeps them true after every change. */
   private readonly pages = new Map<string, { at: number; value: PostList }>();
 
   private async call<T>(method: string, path: string, data: object = {}, signal?: AbortSignal, host = this.session.instance()): Promise<T> {
@@ -89,7 +100,28 @@ export class Api {
     // Lemmy lets browsers keep a guest's answers for a minute, without saying that they depend on the
     // login. Members must skip that cache, or a fresh login is answered as if it were a guest.
     const res = await this.fetch(url, { method, headers, body, signal, cache: token ? 'no-store' : 'default' });
-    return this.read<T>(res);
+    const answer = await this.read<T>(res);
+    if (method !== 'GET') this.settle(method, path, data, answer);
+    return answer;
+  }
+  /** Keeps cached listings true after a change, so that no page has to remember to. */
+  private settle(method: string, path: string, data: object, answer: unknown): void {
+    if (RESHAPES.has(path) || (path === 'post' && method === 'POST')) return this.forget();
+    const { post_view, comment_view } = (answer ?? {}) as { post_view?: PostView; comment_view?: CommentView };
+    if (post_view) return this.patch(post_view.post.id, () => post_view);
+    const sent = data as { post_ids?: number[]; hide?: boolean; read?: boolean };
+    if (path === 'post/hide') for (const id of sent.post_ids ?? []) this.patch(id, (v) => ({ ...v, hidden: !!sent.hide }));
+    if (path === 'post/mark_as_read') for (const id of sent.post_ids ?? []) this.patch(id, (v) => ({ ...v, read: !!sent.read }));
+    if (path === 'comment' && method === 'POST' && comment_view) {
+      this.patch(comment_view.post.id, (v) => ({ ...v, counts: { ...v.counts, comments: v.counts.comments + 1 } }));
+    }
+  }
+  /** Replaces one post wherever a cached listing holds it. */
+  private patch(id: number, change: (view: PostView) => PostView): void {
+    for (const page of this.pages.values()) {
+      if (!page.value.posts.some((p) => p.post.id === id)) continue;
+      page.value = { ...page.value, posts: page.value.posts.map((p) => (p.post.id === id ? change(p) : p)) };
+    }
   }
   private async fetch(url: URL, init: RequestInit, wait = 25_000): Promise<Response> {
     const once = () => {
@@ -117,7 +149,8 @@ export class Api {
   site = (signal?: AbortSignal) => this.call<SiteResponse>('GET', 'site', {}, signal);
   unread = () => this.call<UnreadCount>('GET', 'user/unread_count');
   async posts(q: Params, signal?: AbortSignal): Promise<PostList> {
-    const key = JSON.stringify([this.session.instance(), !!this.session.token(), q]);
+    // Each login has its own answers, so a new login never sees the last one's listings.
+    const key = JSON.stringify([this.session.instance(), this.session.token() ?? '', q]);
     const hit = this.pages.get(key);
     if (hit && Date.now() - hit.at < 5 * 60_000) return hit.value;
     const value = await this.call<PostList>('GET', 'post/list', { limit: 20, ...q }, signal);
@@ -125,14 +158,8 @@ export class Api {
     if (this.pages.size > 20) this.pages.delete(this.pages.keys().next().value!);
     return value;
   }
-  forget(): void {
+  private forget(): void {
     this.pages.clear();
-  }
-  /** Keeps cached listings in step with a vote, save or edit made elsewhere. */
-  patch(view: PostView): void {
-    for (const page of this.pages.values()) {
-      page.value = { ...page.value, posts: page.value.posts.map((p) => (p.post.id === view.post.id ? view : p)) };
-    }
   }
   post = (id: number, signal?: AbortSignal) => this.call<PostDetail>('GET', 'post', { id }, signal);
   comments = (q: Params, signal?: AbortSignal) =>

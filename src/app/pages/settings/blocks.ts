@@ -73,7 +73,6 @@ export class BlocksSettings {
   protected async set(kind: Kind, id: number, block: boolean): Promise<boolean> {
     const send = { community: this.api.blockCommunity, person: this.api.blockPerson, instance: this.api.blockInstance }[kind];
     if (!(await this.desk.attempt(() => send(id, block), block ? 'Blocked.' : 'Unblocked.'))) return false;
-    this.api.forget();
     await this.desk.refreshSite();
     return true;
   }

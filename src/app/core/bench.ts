@@ -58,8 +58,6 @@ export class Bench {
       .then((text) => (text === null ? null : text.trim()));
   }
   private pass<T>(view: T | null, show: (v: T) => void): void {
-    if (!view) return;
-    this.api.forget();
-    show(view);
+    if (view) show(view);
   }
 }

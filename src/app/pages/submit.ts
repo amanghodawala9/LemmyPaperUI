@@ -250,7 +250,6 @@ export class SubmitPage {
     this.busy.set(false);
     if (!made) return;
     this.drop();
-    this.api.forget();
     this.router.navigate(this.session.to('post', made.post.id), { replaceUrl: true });
   }
 }
