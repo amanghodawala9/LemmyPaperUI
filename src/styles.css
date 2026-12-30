@@ -120,6 +120,99 @@
   --plate-blend: normal;
   color-scheme: dark;
 }
+[data-theme='parchment'] {
+  --paper: #e9dcbc;
+  --sheet: #f3e9cf;
+  --ink: #2a1f12;
+  --pencil: #5a4830;
+  --rule: #c9b384;
+  --edge: #86704c;
+  --oxblood: #87281a;
+  --grain: 0.6;
+}
+[data-theme='sepia'] {
+  --paper: #f1e4c6;
+  --sheet: #f8eed8;
+  --ink: #43301c; /* brown ink, the e-reader's sepia */
+  --pencil: #6a5236;
+  --rule: #d7c39d;
+  --edge: #8c7556;
+  --oxblood: #8e3519;
+  --grain: 0.3;
+  --plate: grayscale(1) sepia(0.45) contrast(1.05);
+}
+[data-theme='linen'] {
+  --paper: #f1f0ea;
+  --sheet: #fbfaf6;
+  --ink: #1d2127;
+  --pencil: #53585f;
+  --rule: #d4d2ca;
+  --edge: #828488;
+  --oxblood: #9a1b2b;
+  --grain: 0.3;
+}
+[data-theme='kraft'] {
+  --paper: #cdb08a;
+  --sheet: #d8bf9c;
+  --ink: #1f150b;
+  --pencil: #43321f;
+  --rule: #ad8f68;
+  --edge: #6b5236;
+  --oxblood: #641a0f;
+  --grain: 0.75;
+  --plate: grayscale(1) contrast(1.15);
+}
+[data-theme='charcoal'] {
+  --paper: #232220;
+  --sheet: #2c2b28;
+  --ink: #eceae4; /* white ink on charcoal card */
+  --pencil: #b0ada4;
+  --rule: #46443f;
+  --edge: #87847b;
+  --oxblood: #e7b56a;
+  --grain: 0.25;
+  --plate: grayscale(1) brightness(0.86);
+  --plate-blend: normal;
+  color-scheme: dark;
+}
+
+/* What the sheet is made of, drawn with gradients alone: --wash shades the page (worn edges, a lamp's pool),
+   --weave lays lines in it (laid or woven paper). Every paper starts plain, so a scrap of one inherits nothing from another. */
+[data-theme] {
+  --wash: none;
+  --weave: none;
+}
+[data-theme='paper'] {
+  --wash: radial-gradient(ellipse 130% 100% at 50% 35%, transparent 55%, rgb(110 88 48 / 0.09));
+}
+[data-theme='parchment'] {
+  --wash: radial-gradient(ellipse 120% 95% at 50% 40%, transparent 45%, rgb(118 82 28 / 0.24)),
+    radial-gradient(circle at 8% 86%, rgb(140 92 36 / 0.09), transparent 14rem),
+    radial-gradient(circle at 93% 12%, rgb(140 92 36 / 0.07), transparent 11rem);
+}
+[data-theme='sepia'] {
+  --wash: radial-gradient(ellipse 130% 100% at 50% 35%, transparent 60%, rgb(120 84 36 / 0.08));
+}
+[data-theme='linen'] {
+  --weave: repeating-linear-gradient(0deg, rgb(40 40 30 / 0.025) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgb(40 40 30 / 0.035) 0 1px, transparent 1px 2.75rem);
+}
+[data-theme='kraft'] {
+  --weave: repeating-linear-gradient(98deg, rgb(80 52 20 / 0.045) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-84deg, rgb(255 240 210 / 0.05) 0 1px, transparent 1px 13px);
+  --wash: radial-gradient(ellipse 130% 100% at 50% 40%, transparent 55%, rgb(70 44 14 / 0.16));
+}
+[data-theme='night'] {
+  --wash: radial-gradient(ellipse 90% 70% at 50% 0%, rgb(255 196 120 / 0.06), transparent 70%);
+}
+[data-theme='charcoal'] {
+  --wash: radial-gradient(ellipse 130% 100% at 50% 35%, transparent 50%, rgb(0 0 0 / 0.3));
+}
+/* Pale type on a dark sheet looks heavier than it is; thin it where the system allows. */
+[data-theme='night'], [data-theme='blueprint'], [data-theme='carbon'], [data-theme='charcoal'] {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 /* Typefaces: --face sets the text, --press the headings. */
 :root, [data-font='book'] {
   --face: 'Literata Variable', 'Literata', Georgia, 'Noto Serif', serif;
@@ -197,6 +290,8 @@
     font-optical-sizing: auto;
     font-variant-numeric: lining-nums; /* full-height figures */
     font-kerning: normal;
+    font-variant-ligatures: common-ligatures contextual;
+    text-rendering: optimizeLegibility;
     overflow-wrap: anywhere;
   }
   /* Paper fibre: one small static tile of noise, not a filter on the live page. */
@@ -208,6 +303,14 @@
     pointer-events: none;
     opacity: var(--grain);
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75 .6' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .36 0 0 0 0 .26 0 0 0 .55 -.17'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E");
+  }
+  [data-grain='true'] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--weave), var(--wash);
   }
   h1, h2, h3, h4 {
     text-wrap: balance;
@@ -226,9 +329,10 @@
     outline: 2px solid var(--ink);
     outline-offset: 3px;
   }
+  /* A highlighter's stroke, not an inverted block. */
   ::selection {
-    background: var(--ink);
-    color: var(--paper);
+    background: color-mix(in srgb, var(--oxblood) 24%, transparent);
+    color: var(--ink);
   }
   input, textarea, select {
     font-size: max(1rem, 16px);
@@ -240,6 +344,12 @@
     font-family: var(--font-press);
     font-weight: var(--press-weight);
     line-height: 1.15;
+    letter-spacing: -0.006em;
+  }
+  /* A scrap of a paper stock, for the picker: its colour and texture without the grain. */
+  .swatch {
+    background-color: var(--paper);
+    background-image: var(--weave), var(--wash);
   }
   .meta {
     color: var(--pencil);
@@ -467,6 +577,13 @@
   .prose p {
     text-wrap: pretty;
   }
+  /* On a narrow column, break long words rather than leave rivers of space. */
+  @media (width < 40rem) {
+    .prose p, .prose li {
+      hyphens: auto;
+      hyphenate-limit-chars: 7 3 3;
+    }
+  }
   .prose a {
     text-decoration: underline;
     text-decoration-color: var(--edge);
@@ -491,7 +608,7 @@
   .prose ol { list-style: decimal; padding-inline-start: 1.7em; }
   .prose li + li { margin-top: 0.25em; }
   .prose blockquote {
-    border-inline-start: 2px solid var(--edge);
+    border-inline-start: 3px double var(--edge);
     padding-inline-start: 1em;
     color: var(--pencil);
     font-style: italic;
@@ -521,7 +638,7 @@
     color: var(--pencil);
     margin-block: 1.4em;
   }
-  .prose hr::before { content: '*  *  *'; white-space: pre; }
+  .prose hr::before { content: '*   *   *'; white-space: pre; letter-spacing: 0.1em; }
   .prose img.plate {
     max-width: 100%;
     max-height: 70vh;
@@ -545,6 +662,7 @@
     font-weight: var(--press-weight);
     font-size: 3.45em;
     line-height: 0.8;
+    color: var(--oxblood); /* rubricated, as in an old book */
     float: inline-start;
     padding: 0.08em 0.09em 0 0;
   }
@@ -559,6 +677,6 @@
 }
 @media print {
   header, footer, aside, form, .tool, .btn, .no-print { display: none !important; }
-  body::before { display: none; }
+  body::before, body::after { display: none; }
   html { background: none; color: #000; font-size: 11pt !important; }
 }

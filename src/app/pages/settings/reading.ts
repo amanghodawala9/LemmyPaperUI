@@ -102,7 +102,7 @@ export class ReadingSettings {
     },
   ];
   protected readonly toggles = computed((): Switch[] => [
-    { key: 'grain', title: 'Paper grain', note: 'A faint fibre in the page' },
+    { key: 'grain', title: 'Paper texture', note: 'A faint fibre in the page, with worn edges or woven lines on some papers' },
     { key: 'thumbnails', title: 'Small pictures in lists', note: 'Turn off for a text-only page' },
     { key: 'excerpts', title: 'Opening lines in lists', note: 'The first words of each post, under its title' },
     // A member's account has its own setting for this, under Feeds.

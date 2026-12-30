@@ -3,15 +3,25 @@ import type { COMMENT_SORTS } from './models';
 
 /** Paper stocks, in the order they are offered. Their colours are in styles.css. */
 export const PAPERS = [
-  { id: 'auto', name: 'Follow my device', note: 'Cream by day, Lamplight by night' },
-  { id: 'paper', name: 'Cream', note: 'Warm, soft and a little rough' },
-  { id: 'newsprint', name: 'Newsprint', note: 'Cool grey, like the morning edition' },
-  { id: 'salmon', name: 'Salmon', note: 'The pink of the financial pages' },
-  { id: 'ledger', name: 'Ledger', note: 'Pale green, from the account book' },
-  { id: 'eink', name: 'E-reader', note: 'Pure black on white, for real e-ink screens' },
-  { id: 'night', name: 'Lamplight', note: 'Pale ink on dark paper' },
-  { id: 'blueprint', name: 'Blueprint', note: 'Chalky lines on deep blue' },
-  { id: 'carbon', name: 'Carbon', note: 'Near black, with a violet cast' },
+  { id: 'auto', name: 'Follow my device', note: 'Cream by day, Lamplight by night', dark: false },
+  { id: 'paper', name: 'Cream', note: 'Warm, soft and a little rough', dark: false },
+  { id: 'parchment', name: 'Parchment', note: 'Aged and golden, darker at the edges', dark: false },
+  { id: 'sepia', name: 'Sepia', note: 'Brown ink on tan, as on an e-reader', dark: false },
+  { id: 'linen', name: 'Linen', note: 'Crisp writing paper with a faint woven line', dark: false },
+  { id: 'newsprint', name: 'Newsprint', note: 'Cool grey, like the morning edition', dark: false },
+  { id: 'salmon', name: 'Salmon', note: 'The pink of the financial pages', dark: false },
+  { id: 'ledger', name: 'Ledger', note: 'Pale green, from the account book', dark: false },
+  { id: 'kraft', name: 'Kraft', note: 'Brown wrapping paper, strong and fibrous', dark: false },
+  {
+    id: 'eink',
+    name: 'E-reader',
+    note: 'Pure black on white, for real e-ink screens',
+    dark: false,
+  },
+  { id: 'night', name: 'Lamplight', note: 'Pale ink on dark paper, warm at the top', dark: true },
+  { id: 'charcoal', name: 'Charcoal', note: 'White ink on soft charcoal card', dark: true },
+  { id: 'blueprint', name: 'Blueprint', note: 'Chalky lines on deep blue', dark: true },
+  { id: 'carbon', name: 'Carbon', note: 'Near black, with a violet cast', dark: true },
 ] as const;
 
 /** Typefaces, in the order they are offered. Their font stacks are in styles.css. */
