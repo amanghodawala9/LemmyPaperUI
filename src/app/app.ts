@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet, Scroll } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet, Scroll } from '@angular/router';
 import { filter } from 'rxjs';
 import { Desk } from './core/desk';
 import { PrefsStore } from './core/prefs';
 import { Session } from './core/session';
+import { Trail } from './core/trail';
 import { Icon } from './ui/icon';
 import { PaperPicker } from './ui/paper-picker';
 import { TypePicker } from './ui/type-picker';
@@ -99,6 +100,7 @@ export class App {
   protected readonly desk = inject(Desk);
   private readonly prefs = inject(PrefsStore);
   private readonly router = inject(Router);
+  private readonly trail = inject(Trail);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   protected readonly note = viewChild<ElementRef<HTMLTextAreaElement>>('note');
@@ -147,7 +149,9 @@ export class App {
       if (path && next !== path) this.toMain();
       path = next;
       this.atHome.set(next === `/${this.session.instance()}`);
+      const spot = e.routerEvent instanceof NavigationEnd && this.trail.returning ? this.trail.spot(this.router.url) : undefined;
       if (e.anchor) this.until(() => document.getElementById(e.anchor!), (el) => el.scrollIntoView());
+      else if (spot) this.trail.place(spot); // Back to a list: the same post at the same height.
       else if (e.position) {
         const [, y] = e.position;
         this.until(() => document.documentElement.scrollHeight >= y + innerHeight, () => scrollTo(0, y));
@@ -181,6 +185,8 @@ export class App {
     if (event.key === '/') {
       event.preventDefault();
       this.router.navigate(this.session.to('search')).then(() => this.until(() => document.getElementById('q'), (el) => el.focus()));
+    } else if (event.key === 'b' && /^\/[^/]+\/post\/\d+(?:[?#]|$)/.test(this.router.url)) {
+      this.trail.back();
     } else if (event.key === 'j' || event.key === 'k') {
       this.step('[data-entry]', event.key === 'j');
     } else if (event.key === 'J' || event.key === 'K') {

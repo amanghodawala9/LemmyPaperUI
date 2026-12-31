@@ -16,7 +16,7 @@ import { Vote } from './vote';
   selector: 'app-post-item',
   imports: [RouterLink, Icon, Vote, When, PersonLink, CommunityLink, CountPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block border-b border-rule' },
+  host: { class: 'block border-b border-rule', '[attr.data-spot]': 'view().post.id' },
   template: `
     @let v = view();
     <article class="entry grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] gap-x-4 pt-5 pb-3 sm:gap-x-6">

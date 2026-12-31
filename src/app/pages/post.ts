@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, messageOf } from '../core/api';
@@ -8,6 +9,7 @@ import { pageTitle } from '../core/page';
 import { PrefsStore } from '../core/prefs';
 import { Seen, isNewer } from '../core/seen';
 import { Session } from '../core/session';
+import { Trail, feedCommunity } from '../core/trail';
 import { buildTree, hostOf, mediaOf, safeUrl, sized } from '../core/util';
 import { Blank, CommunityLink, Fleuron, PersonLink, PluralPipe, Waiting, When } from '../ui/bits';
 import { CommentItem } from '../ui/comment';
@@ -21,6 +23,7 @@ import { Vote } from '../ui/vote';
   imports: [RouterLink, Icon, Vote, When, PersonLink, CommunityLink, PluralPipe, Fleuron, Waiting, Blank, MarkdownView, CommentItem, Composer, CommunityCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <a class="tool mb-3 -ml-2" [href]="way().href" (click)="back($event)"><app-icon name="left" />{{ way().label }}</a>
     @if (view(); as v) {
       <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
         <div class="min-w-0">
@@ -174,6 +177,8 @@ export class PostPage {
   protected readonly more = signal(false);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
+  private readonly trail = inject(Trail);
+  private readonly location = inject(Location);
 
   readonly id = input.required<string>();
   /** Set when only one thread should be shown. */
@@ -244,6 +249,20 @@ export class PostPage {
         this.seen.mark(v.post.id, v.counts.comments);
       });
     });
+  }
+  /** The way back to the list the reader came from, named after it. */
+  protected readonly way = computed(() => {
+    const url = this.trail.target();
+    const name = feedCommunity(url);
+    const community = this.view()?.community;
+    const title = name && community && name.split('@')[0] === community.name ? community.title || community.name : name?.split('@')[0];
+    return { href: this.location.prepareExternalUrl(url), label: title ? `Back to ${title}` : 'Back to the front page' };
+  });
+  /** A plain click goes back through the history, so the list opens where the reader left it. */
+  protected back(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    this.trail.back();
   }
   protected readonly show = (post_view: PostView) => {
     this.detail.update((d) => d && { ...d, post_view });

@@ -5,6 +5,7 @@ import { COMMENT_SORTS, CommentView, PostView, SORTS } from '../core/models';
 import { pageNumber, pageTitle } from '../core/page';
 import { PrefsStore } from '../core/prefs';
 import { Session } from '../core/session';
+import { Trail } from '../core/trail';
 import { handle, hostOf } from '../core/util';
 import { Blank, PersonLink, Seal, Waiting } from '../ui/bits';
 import { CommentItem } from '../ui/comment';
@@ -14,6 +15,9 @@ import { MarkdownView } from '../ui/markdown-view';
 import { Pager } from '../ui/pager';
 import { PostItem } from '../ui/post-item';
 import { CountPipe } from '../ui/bits';
+
+/** How old a list may be when the reader comes back to it. */
+const BACK_AGE = 60 * 60_000;
 
 /** The front page, and every community's page. */
 @Component({
@@ -142,6 +146,7 @@ export class FeedPage {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
   private readonly prefs = inject(PrefsStore);
+  private readonly trail = inject(Trail);
 
   readonly name = input<string>();
   readonly type = input<string>();
@@ -222,7 +227,9 @@ export class FeedPage {
         },
       };
     },
-    loader: ({ params, abortSignal }) => this.api.posts(params.q, abortSignal),
+    // Coming back from a post shows the list as it was left, so the reader's place in it still holds.
+    loader: ({ params, abortSignal }) =>
+      this.trail.returning ? this.api.posts(params.q, abortSignal, BACK_AGE) : this.api.posts(params.q, abortSignal),
   });
   protected readonly shown = computed(() => (this.posts.hasValue() ? this.posts.value().posts.filter((p) => !p.hidden || this.hidden()) : []));
   protected readonly about = resource({
