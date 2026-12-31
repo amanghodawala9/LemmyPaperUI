@@ -148,11 +148,12 @@ export class Api {
   // Reading
   site = (signal?: AbortSignal) => this.call<SiteResponse>('GET', 'site', {}, signal);
   unread = () => this.call<UnreadCount>('GET', 'user/unread_count');
-  async posts(q: Params, signal?: AbortSignal): Promise<PostList> {
+  /** A list of posts. `maxAge` lets a reader coming back see the list they left, even if it is older. */
+  async posts(q: Params, signal?: AbortSignal, maxAge = 5 * 60_000): Promise<PostList> {
     // Each login has its own answers, so a new login never sees the last one's listings.
     const key = JSON.stringify([this.session.instance(), this.session.token() ?? '', q]);
     const hit = this.pages.get(key);
-    if (hit && Date.now() - hit.at < 5 * 60_000) return hit.value;
+    if (hit && Date.now() - hit.at < maxAge) return hit.value;
     const value = await this.call<PostList>('GET', 'post/list', { limit: 20, ...q }, signal);
     this.pages.set(key, { at: Date.now(), value });
     if (this.pages.size > 20) this.pages.delete(this.pages.keys().next().value!);

@@ -109,7 +109,7 @@ export class ReadingSettings {
     ...(this.session.me()
       ? []
       : [{ key: 'hideNsfw' as const, title: 'Cover NSFW pictures', note: 'Blurs them, and leaves NSFW posts out of lists. Accounts have their own setting' }]),
-    { key: 'shortcuts', title: 'Keyboard shortcuts', note: 'J and K move between posts and comments, Shift+J and Shift+K between top-level comments, X folds a thread, / opens search' },
+    { key: 'shortcuts', title: 'Keyboard shortcuts', note: 'J and K move between posts and comments, Shift+J and Shift+K between top-level comments, X folds a thread, B goes back from a post to its list, / opens search' },
   ]);
   protected choose<K extends keyof Prefs>(key: K, value: string): void {
     this.prefs.set(key, value as Prefs[K]);
