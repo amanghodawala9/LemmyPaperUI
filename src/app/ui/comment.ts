@@ -27,6 +27,7 @@ import { Vote } from './vote';
         <p class="meta pt-4">
           <i>On</i>&ngsp;<a class="link text-ink" [routerLink]="session.to('post', v.post.id)">{{ v.post.name }}</a>&ngsp;<i>in</i>&ngsp;<app-community [community]="v.community" />
         </p>
+        <ng-content />
       }
       <header class="meta flex flex-wrap items-center gap-x-2">
         @if (!standalone()) {

@@ -1,5 +1,5 @@
 import type { CommentView } from './models';
-import { ago, buildTree, cleanHost, communityFrom, countNodes, handle, mediaOf, safeUrl, sized, tidyUrl, withVote } from './util';
+import { ago, buildTree, cleanHost, communityFrom, countNodes, handle, mediaOf, parentIdOf, safeUrl, sized, tidyUrl, withVote } from './util';
 
 const comment = (id: number, path: string, child_count = 0) =>
   ({ comment: { id, path }, counts: { child_count } }) as unknown as CommentView;
@@ -50,6 +50,10 @@ describe('util', () => {
   });
   it('reads zoneless times as UTC', () => {
     expect(ago('2026-01-01T00:00:00', Date.UTC(2026, 0, 1, 3))).toBe('3 hours ago');
+  });
+  it('finds the comment being answered', () => {
+    expect(parentIdOf({ path: '0.12.57' })).toBe(12);
+    expect(parentIdOf({ path: '0.12' })).toBe(0);
   });
   it('builds the reply tree in server order and marks what is missing', () => {
     const tree = buildTree([comment(3, '0.1.3', 4), comment(1, '0.1', 6), comment(2, '0.2'), comment(9, '0.7.9')]);

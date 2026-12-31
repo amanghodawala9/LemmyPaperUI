@@ -1,4 +1,4 @@
-import type { Community, CommentView, Counts, Person, Post } from './models';
+import type { Comment, Community, CommentView, Counts, Person, Post } from './models';
 
 export const HOST_RE = /^(?=.{3,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{2,}(:\d{2,5})?$/i;
 
@@ -96,6 +96,9 @@ export function withVote<T extends { counts: Counts; my_vote?: number }>(item: T
   return { ...item, my_vote: next, counts: { ...item.counts, upvotes, downvotes, score: upvotes - downvotes } };
 }
 
+/** The comment this one answers, read from its path ("0.12.57"); 0 when it answers the post itself. */
+export const parentIdOf = (comment: Pick<Comment, 'path'>): number => Number(comment.path.split('.').at(-2)) || 0;
+
 export interface CommentNode {
   view: CommentView;
   children: CommentNode[];
@@ -108,8 +111,7 @@ export function buildTree(views: CommentView[]): CommentNode[] {
   for (const view of views) nodes.set(view.comment.id, { view, children: [], missing: 0 });
   const roots: CommentNode[] = [];
   for (const node of nodes.values()) {
-    const parentId = Number(node.view.comment.path.split('.').at(-2));
-    (nodes.get(parentId)?.children ?? roots).push(node);
+    (nodes.get(parentIdOf(node.view.comment))?.children ?? roots).push(node);
   }
   for (const node of nodes.values()) {
     if (!node.children.length) node.missing = node.view.counts.child_count;

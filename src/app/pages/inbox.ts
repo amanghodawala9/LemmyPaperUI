@@ -5,14 +5,16 @@ import { Desk } from '../core/desk';
 import type { CommentView, MessageView, NoticeView } from '../core/models';
 import { pageNumber, pageTitle } from '../core/page';
 import { Session } from '../core/session';
+import { parentIdOf } from '../core/util';
 import { Blank, PersonLink, Waiting, When } from '../ui/bits';
 import { CommentItem } from '../ui/comment';
 import { Composer } from '../ui/composer';
 import { MarkdownView } from '../ui/markdown-view';
 import { Pager } from '../ui/pager';
+import { ParentQuote } from '../ui/parent-quote';
 
 @Component({
-  imports: [RouterLink, PersonLink, When, MarkdownView, CommentItem, Composer, Pager, Waiting, Blank],
+  imports: [RouterLink, PersonLink, When, MarkdownView, CommentItem, ParentQuote, Composer, Pager, Waiting, Blank],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'mx-auto block max-w-3xl' },
   template: `
@@ -37,8 +39,11 @@ import { Pager } from '../ui/pager';
       @if (items.hasValue()) {
         @for (n of items.value().notices; track n.comment.id) {
           <div class="border-b border-rule pb-2" [class.opacity-80]="isRead(n)">
-            <app-comment [single]="n" (changed)="setNotice(n, $event)" />
-            <button type="button" class="tool -ml-2" (click)="toggle(n)">{{ isRead(n) ? 'Mark unread' : 'Mark read' }}</button>
+            <app-comment [single]="n" (changed)="setNotice(n, $event)"><app-parent-quote [view]="n" /></app-comment>
+            <div class="-ml-2 flex flex-wrap items-center">
+              <a class="tool" [routerLink]="session.to('post', n.post.id)" [queryParams]="context(n)">View in thread</a>
+              <button type="button" class="tool" (click)="toggle(n)">{{ isRead(n) ? 'Mark unread' : 'Mark read' }}</button>
+            </div>
           </div>
         }
         @for (m of items.value().letters; track m.private_message.id) {
@@ -118,6 +123,11 @@ export class InboxPage {
     this.desk.refreshUnread();
   }
   protected isRead = (n: NoticeView) => (n.comment_reply ?? n.person_mention)?.read ?? true;
+  /** Opens the thread one comment up, with this one marked in it. */
+  protected context = ({ comment }: NoticeView) => {
+    const parent = parentIdOf(comment);
+    return parent ? { comment: parent, mark: comment.id } : { comment: comment.id };
+  };
   protected mine = (m: MessageView) => m.creator.id === this.session.myId();
   /** Vote and save answers lack the read marker, so keep the one we have. */
   protected setNotice(old: NoticeView, view: CommentView): void {

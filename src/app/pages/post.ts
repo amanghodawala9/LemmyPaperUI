@@ -10,7 +10,7 @@ import { PrefsStore } from '../core/prefs';
 import { Seen, isNewer } from '../core/seen';
 import { Session } from '../core/session';
 import { Trail, feedCommunity } from '../core/trail';
-import { buildTree, hostOf, mediaOf, safeUrl, sized } from '../core/util';
+import { buildTree, hostOf, mediaOf, parentIdOf, safeUrl, sized } from '../core/util';
 import { Blank, CommunityLink, Fleuron, PersonLink, PluralPipe, Waiting, When } from '../ui/bits';
 import { CommentItem } from '../ui/comment';
 import { CommunityCard } from '../ui/community-card';
@@ -141,7 +141,7 @@ import { Vote } from '../ui/vote';
             @if (thread.hasValue()) {
               <div class="space-y-6">
                 @for (node of tree(); track node.view.comment.id) {
-                  <app-comment [node]="node" [focus]="focus()" [since]="since()" (changed)="changed($event)" (added)="added($event)" (unfold)="unfold($event)" />
+                  <app-comment [node]="node" [focus]="marked()" [since]="since()" (changed)="changed($event)" (added)="added($event)" (unfold)="unfold($event)" />
                 } @empty {
                   <p class="py-8 text-center text-pencil italic">No one has written in the margins yet.</p>
                 }
@@ -184,10 +184,14 @@ export class PostPage {
   /** Set when only one thread should be shown. */
   readonly commentId = input<string | undefined>(undefined, { alias: 'comment' });
 
+  /** The comment to point out in that thread, when it is not the first. */
+  readonly mark = input<string>();
+
   protected readonly sorts = COMMENT_SORTS;
   protected readonly message = messageOf;
   protected readonly order = linkedSignal<string>(() => this.prefs.value().commentSort);
   protected readonly focus = computed(() => Number(this.commentId()) || undefined);
+  protected readonly marked = computed(() => Number(this.mark()) || this.focus());
   protected readonly writing = signal(false);
   protected readonly busy = signal(false);
   protected readonly colour = linkedSignal({ source: this.id, computation: () => false });
@@ -271,7 +275,7 @@ export class PostPage {
     this.thread.update((list) => list?.map((c) => (c.comment.id === view.comment.id ? view : c)));
   }
   protected added(view: CommentView): void {
-    const parentId = Number(view.comment.path.split('.').at(-2));
+    const parentId = parentIdOf(view.comment);
     this.thread.update((list) => [
       view,
       ...(list ?? []).map((c) => (c.comment.id === parentId ? { ...c, counts: { ...c.counts, child_count: c.counts.child_count + 1 } } : c)),
