@@ -118,9 +118,12 @@ export class App {
       { label: 'Search', icon: 'search' as const, to: s.to('search'), badge: 0 },
       ...(s.loggedIn() ? [{ label: 'Inbox', icon: 'envelope' as const, to: s.to('inbox'), badge: s.unreadTotal() + s.reports() }] : []),
       { label: 'Settings', icon: 'gear' as const, to: s.to('settings'), badge: 0 },
-      me
-        ? { label: me.display_name || me.name, icon: 'person' as const, to: s.to('u', me.name), badge: 0 }
-        : { label: 'Log in', icon: 'person' as const, to: s.to('login'), badge: 0 },
+      ...(me
+        ? [{ label: me.display_name || me.name, icon: 'person' as const, to: s.to('u', me.name), badge: 0 }]
+        : [
+            { label: 'Log in', icon: 'person' as const, to: s.to('login'), badge: 0 },
+            { label: 'Sign up', icon: 'pen' as const, to: s.to('signup'), badge: 0 },
+          ]),
     ];
   });
 

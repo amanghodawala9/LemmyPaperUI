@@ -15,10 +15,15 @@ import { MarkdownView } from '../ui/markdown-view';
   template: `
     <div class="card mx-auto max-w-md">
       <h1 class="press border-b border-oxblood pb-2 text-3xl">Sign up</h1>
-      <p class="mt-3 text-pencil">Your account will live on <b class="text-ink">{{ session.instance() }}</b>.
-        @if (!session.config().lockInstance) { <button type="button" class="link text-ink" [attr.aria-expanded]="moving()" (click)="moving.set(!moving())">{{ moving() ? 'Keep this one' : 'Change instance' }}</button> }
-      </p>
-      @if (moving()) { <app-instance-picker class="mt-3 border-y border-rule py-3" page="signup" action="Use it" (moved)="moving.set(false)" /> }
+      @if (!session.config().lockInstance) {
+        <h2 class="press mt-4 border-0 pb-0 text-xl">Choose your instance</h2>
+        <p class="mt-1 text-pencil">It keeps your account and sets the rules. You can still read and join communities on most other instances.</p>
+        <app-instance-picker class="mt-3" page="signup" action="Use it" />
+      }
+      <p class="mt-4 border-t border-rule pt-3 text-pencil">Your account will live on <b class="text-ink">{{ session.instance() }}</b>.</p>
+      @if (session.me(); as me) {
+        <p class="mt-3 border-y border-rule py-2">You are already logged in here as {{ me.local_user_view.person.name }}. <a class="link" [routerLink]="session.to()">Go to the front page</a></p>
+      }
       @if (done(); as text) {
         <p class="mt-5" role="status">{{ text }}</p>
         <a class="btn btn-ink mt-4" [routerLink]="session.to('login')">Log in</a>
@@ -77,7 +82,6 @@ export class SignupPage {
   private readonly router = inject(Router);
   private readonly why = viewChild<ElementRef<HTMLTextAreaElement>>('why');
   private readonly letters = viewChild<ElementRef<HTMLInputElement>>('letters');
-  protected readonly moving = signal(false);
   protected readonly busy = signal(false);
   protected readonly nsfw = signal(false);
   private readonly host = () => this.session.instance();

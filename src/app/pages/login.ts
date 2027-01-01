@@ -44,7 +44,7 @@ import { InstancePicker } from '../ui/instance-picker';
           <button class="btn" [disabled]="busy()">Send a link</button>
         </form>
       </details>
-      <p class="meta mt-3">No account? <a class="link text-ink" [routerLink]="session.to('signup')">Sign up on {{ session.instance() }}</a>.</p>
+      <p class="meta mt-3">No account? <a class="link text-ink" [routerLink]="session.to('signup')">Sign up</a> on {{ session.instance() }} or another instance.</p>
     </div>
   `,
 })
