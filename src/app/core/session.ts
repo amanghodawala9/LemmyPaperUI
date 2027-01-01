@@ -22,12 +22,12 @@ export class Session {
   private readonly prefs = inject(PrefsStore);
   readonly config = signal<AppConfig>({
     title: '',
-    defaultInstance: 'lemmy.world',
+    defaultInstance: 'programming.dev',
     lockInstance: false,
-    suggestedInstances: ['lemmy.world', 'lemmy.ml'],
+    suggestedInstances: ['programming.dev', 'lemmy.world', 'lemmy.ml'],
   });
   private readonly stored = signal(readJson<Stored>(KEY, { last: '', tokens: {} }));
-  readonly instance = signal('lemmy.world');
+  readonly instance = signal('programming.dev');
   readonly token = computed<string | undefined>(() => this.stored().tokens[this.instance()]);
   readonly site = signal<SiteResponse | null>(null);
   readonly siteError = signal<string | null>(null);
@@ -73,7 +73,7 @@ export class Session {
   /** The instance to open when the address does not name one. */
   home(): string {
     const { defaultInstance, lockInstance } = this.config();
-    const fallback = cleanHost(defaultInstance) ?? 'lemmy.world';
+    const fallback = cleanHost(defaultInstance) ?? 'programming.dev';
     return lockInstance ? fallback : (cleanHost(this.stored().last) ?? fallback);
   }
   enter(host: string): void {
