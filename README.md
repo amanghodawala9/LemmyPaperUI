@@ -43,6 +43,187 @@ The instance must allow cross-origin requests, which Lemmy does by default.
 - `src/app/ui`: shared pieces, such as posts, comments, the composer and icons.
 - `src/app/pages`: one file per page, each loaded on demand.
 
+## Architecture
+
+Lemmy Paper has no server of its own. GitHub Pages serves a folder of static files; the browser runs the
+Angular app, keeps logins and reading choices on the device, and calls the Lemmy instance named in the address.
+
+### The big picture
+
+```mermaid
+flowchart LR
+    reader([Reader])
+
+    subgraph site ["Static site on GitHub Pages"]
+        shell["index.html with CSP"]
+        theme["theme.js paints the paper"]
+        bundle["Angular bundle"]
+        config["config.json"]
+    end
+
+    subgraph app ["Lemmy Paper running in the browser"]
+        router["Hash router #/host/..."]
+        pages["17 pages, loaded on demand"]
+        ui["19 shared UI pieces"]
+        core["8 core services"]
+    end
+
+    subgraph keep ["Kept in this browser"]
+        local[("localStorage")]
+        sess[("sessionStorage")]
+    end
+
+    lemmy[("Any Lemmy instance, API v3")]
+
+    reader -->|"Opens"| shell
+    shell -->|"Runs first"| theme
+    shell -->|"Loads"| bundle
+    bundle -->|"Reads at start"| config
+    bundle -->|"Starts"| router
+    router -->|"Opens"| pages
+    pages -->|"Built from"| ui
+    pages -->|"Use"| core
+    ui -->|"Use"| core
+    core -->|"Logins, prefs, drafts"| local
+    core -->|"Scroll spots"| sess
+    core ==>|"HTTPS JSON"| lemmy
+
+    style site fill:#F8F4EA,stroke:#CDC3AE,color:#26221C
+    style app fill:#EFE9DB,stroke:#8B8069,color:#26221C
+    style keep fill:#E8DCC4,stroke:#8B8069,color:#26221C
+    style lemmy fill:#F3DDD6,stroke:#8A2C1C,color:#26221C
+    style reader fill:#26221C,stroke:#26221C,color:#F8F4EA
+    style core fill:#F8F4EA,stroke:#8A2C1C,color:#26221C
+```
+
+### Inside the app
+
+Pages lean on small services in `src/app/core`. Only `Api` talks to Lemmy, and it keeps recently read lists of
+posts in step after every change, so going back is instant and never stale.
+
+```mermaid
+flowchart LR
+    subgraph pagesG ["Pages"]
+        feedP["Feed and community"]
+        postP["Post and comments"]
+        submitP["Submit and edit post"]
+        settingsP["Settings"]
+        modP["Modlog and reports"]
+    end
+
+    subgraph coreG ["Core services"]
+        desk["Desk: votes, saves, Undo"]
+        bench["Bench: moderation"]
+        trail["Trail: Back and scroll"]
+        seen["Seen: new comments"]
+        prefs["PrefsStore: paper and type"]
+        md["Markdown typesetter"]
+        api["Api client"]
+        session["Session: instance and login"]
+    end
+
+    subgraph storeG ["Storage"]
+        cache[("Listing cache in memory")]
+        local[("localStorage")]
+        sess[("sessionStorage")]
+    end
+
+    lemmy[("Lemmy API v3")]
+
+    feedP -->|"Lists posts"| api
+    feedP -->|"Saves spot"| trail
+    postP -->|"Vote, save, reply"| desk
+    postP -->|"Lock, pin, remove"| bench
+    postP -->|"Marks visit"| seen
+    postP -->|"Typesets"| md
+    submitP -->|"Publishes"| desk
+    submitP -->|"Keeps drafts"| local
+    settingsP -->|"Paper, type"| prefs
+    settingsP -->|"Account settings"| api
+    modP -->|"Reads logs"| api
+    bench -->|"Confirms"| desk
+    desk -->|"Sends actions"| api
+    api -->|"Token per host"| session
+    api -->|"Keeps in sync"| cache
+    api ==>|"HTTPS"| lemmy
+    session -->|"Logins"| local
+    prefs -->|"Choices"| local
+    seen -->|"Visits"| local
+    trail -->|"Spots"| sess
+
+    style pagesG fill:#F8F4EA,stroke:#CDC3AE,color:#26221C
+    style coreG fill:#EFE9DB,stroke:#8B8069,color:#26221C
+    style storeG fill:#E8DCC4,stroke:#8B8069,color:#26221C
+    style lemmy fill:#F3DDD6,stroke:#8A2C1C,color:#26221C
+    style api fill:#F8F4EA,stroke:#8A2C1C,color:#26221C
+```
+
+### Opening a feed
+
+The first part of every address names the instance, so a shared link always opens the right one.
+
+```mermaid
+sequenceDiagram
+    participant Reader
+    participant Router
+    participant Session
+    participant FeedPage
+    participant Api
+    participant Cache
+    participant Lemmy
+
+    Reader->>Router: Opens #/lemmy.world/c/books
+    Router->>Session: Enter lemmy.world
+    Session-->>Router: Instance set, login picked
+    Router->>FeedPage: Load page on demand
+    FeedPage->>Api: List posts
+    Api->>Cache: Recent copy?
+    Cache-->>Api: Miss
+    Api->>Lemmy: GET /api/v3/post/list
+    Lemmy-->>Api: Posts JSON
+    Api->>Cache: Keep listing
+    Api-->>FeedPage: Posts
+    FeedPage-->>Reader: Typeset feed on paper
+```
+
+### Build and deploy
+
+One workflow, `.github/workflows/deploy.yml`: every pull request is tested and built, and only `main` is deployed.
+
+```mermaid
+flowchart LR
+    push[/"Pull request or push to main"/]
+
+    subgraph ci ["GitHub Actions"]
+        install["npm ci"]
+        test["Vitest tests"]
+        build["ng build"]
+        isMain{"On main?"}
+    end
+
+    subgraph ship ["GitHub Pages"]
+        artifact["Upload Pages artifact"]
+        deploy["Deploy to Pages"]
+        live(["Live site"])
+    end
+
+    stop(["Checks only, no deploy"])
+
+    push --> install
+    install --> test
+    test -->|"Pass"| build
+    build --> isMain
+    isMain -->|"No"| stop
+    isMain -->|"Yes"| artifact
+    artifact --> deploy
+    deploy --> live
+
+    style ci fill:#EFE9DB,stroke:#8B8069,color:#26221C
+    style ship fill:#E8DCC4,stroke:#8B8069,color:#26221C
+    style live fill:#F3DDD6,stroke:#8A2C1C,color:#26221C
+    style isMain fill:#F8F4EA,stroke:#8A2C1C,color:#26221C
+```
+
 ## Good to know
 
 - It uses Lemmy's v3 API (0.19.x).
